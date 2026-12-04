@@ -36,8 +36,8 @@ struct SettingsView: View {
                 }
                 Section {
                     Picker(tr("使用方式", language), selection: $draft.routing) {
-                        Text(tr("ZeroTier + NAS 出口", language)).tag(RoutingMode.nasGateway)
                         Text(tr("仅 ZeroTier", language)).tag(RoutingMode.zerotierOnly)
+                        Text(tr("ZeroTier + NAS 出口", language)).tag(RoutingMode.nasGateway)
                     }.pickerStyle(.inline).labelsHidden().disabled(vpn.serviceEnabled).accessibilityIdentifier("settings.routing")
                 } header: { Text(tr("使用方式", language)) }
                 footer: {

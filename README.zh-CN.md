@@ -27,7 +27,7 @@ Android 同一时间只能开一个 VPN，ZeroTier 客户端和代理软件只�
 ## 首次连接
 
 1. 让 NAS 加入一个 ZeroTier 网络。如果想用 NAS 作为上网出口，还需配置它的 mihomo 网关（[NAS 配置](nas/README.md)）。
-2. 打开窝窝连 → 设置，**扫码入网**，或填写网络 ID、NAS 的 ZeroTier IPv4 地址和检测端口（默认 `7890`）。如果网络使用自建根服务器，先设置 [Planet](#自建根服务器planet)。
+2. 打开窝窝连 → 设置，**扫码入网**，或填写网络 ID、NAS 的 ZeroTier IPv4 地址和检测端口：NAS 上任意在监听的 TCP 端口（默认 `7890`，即 mihomo 端口；仅 ZeroTier 模式下请填一个确实开放的端口，例如 NAS 管理页面或 SSH）。如果网络使用自建根服务器，先设置 [Planet](#自建根服务器planet)。
 3. 保存后点击 **连接**，允许 VPN，然后在 ZeroTier Controller 中授权此设备。等待授权时，App 会显示设备 ID，方便你在 Controller 中找到它。
 
 只有隧道内的真实检测通过后才会显示“已连接”，不会因为分到了地址就算连上。设置只能在断开时修改，保存不会自动连接。
@@ -36,14 +36,14 @@ Android 同一时间只能开一个 VPN，ZeroTier 客户端和代理软件只�
 
 ### 两种连接方式
 
-在设置中选择。仅保存在本机，不随入网码分享；已有安装默认保持 NAS 出口。
+在设置中选择。新安装默认 **仅 ZeroTier**；这个选项出现之前就已配置好的设备，继续保持原来的 NAS 出口。选择仅保存在本机，不随入网码分享。
 
-| | ZeroTier + NAS 出口（默认） | 仅 ZeroTier |
+| | 仅 ZeroTier（默认） | ZeroTier + NAS 出口 |
 |---|---|---|
-| 走 VPN 的流量 | 全部 IPv4 与 DNS，经 NAS 的 mihomo 网关 | 只有 ZeroTier 子网和 Controller 托管路由 |
-| 上网、DNS、IPv6 | 经 NAS；IPv6 被阻断 | 使用当前网络，不受影响 |
-| 显示“已连接”的条件 | NAS 检测 **和** HTTPS 检测都通过 | NAS 检测通过 |
-| NAS 需要 | mihomo 网关 | 只要 ZeroTier |
+| 走 VPN 的流量 | 只有 ZeroTier 子网和 Controller 托管路由 | 全部 IPv4 与 DNS，经 NAS 的 mihomo 网关 |
+| 上网、DNS、IPv6 | 使用当前网络，不受影响 | 经 NAS；IPv6 被阻断 |
+| 显示“已连接”的条件 | NAS 检测通过 | NAS 检测 **和** HTTPS 检测都通过 |
+| NAS 需要 | 只要 ZeroTier | mihomo 网关 |
 
 仅 ZeroTier 模式下，要访问家中其他设备，在 Controller 中添加托管路由，例如 `192.168.1.0/24 via <NAS 的 ZeroTier IP>`，并在 NAS 上开启 IP 转发。只使用下一跳在 ZeroTier 子网内的路由，忽略默认路由。
 

@@ -70,7 +70,7 @@ public final class TunnelService extends VpnService {
             networkId=Long.parseUnsignedLong(id,16);
             gateway=p.getString("gateway","");
             ConnectionSettings.ipv4(gateway);
-            fullTunnel=RoutingMode.usesNasGateway(p.getString("routing",RoutingMode.NAS_GATEWAY));
+            fullTunnel=RoutingMode.usesNasGateway(p.getString("routing",null),id);
             NotificationManager nm=getSystemService(NotificationManager.class);
             nm.createNotificationChannel(new NotificationChannel("tunnel",AppLanguage.wrap(this).getString(R.string.notice_channel),NotificationManager.IMPORTANCE_LOW));
             if(Build.VERSION.SDK_INT>=34) startForeground(7,notification("正在启动 ZeroTier"),ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED);

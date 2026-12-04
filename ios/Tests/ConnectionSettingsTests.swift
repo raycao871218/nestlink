@@ -87,7 +87,7 @@ struct SettingsTests {
         var home = HomeNetworkSettings()
         home.enabled = true; home.ssid = "My Home WiFi"; home.nas = "192.168.1.20"; home.routerConfigured = true
         try home.validate()
-        var withHome = valid; withHome.home = home
+        var withHome = valid; withHome.home = home; withHome.routing = .nasGateway  // proxy fields are validated only in NAS gateway mode
         assert(ConnectionSettings(dictionary: withHome.dictionary) == withHome)
         let disabledRules = try OnDemandPolicy.rules(for: HomeNetworkSettings())
         assert(disabledRules.isEmpty)
@@ -114,22 +114,28 @@ struct SettingsTests {
         assert(imported.home == home)
         let shared = try QRPayload.encode(withHome)
         assert(!shared.contains("My%20Home") && !shared.contains("192.168.1.20"))
-        // Routing mode: legacy defaults to NAS gateway, round-trips, stays out of QR codes.
+        // Routing mode: new installations default to ZeroTier only; a configured network without a
+        // stored mode keeps the NAS gateway; a stored choice wins; round-trips; stays out of QR codes.
         assert(legacy.routing == .nasGateway)
+        assert(ConnectionSettings().routing == .zerotierOnly)
+        assert(ConnectionSettings(dictionary: [:]).routing == .zerotierOnly)
+        assert(ConnectionSettings(dictionary: ["network": "", "routing": "bogus"]).routing == .zerotierOnly)
+        assert(ConnectionSettings(dictionary: ["network": valid.network, "routing": "zerotier"]).routing == .zerotierOnly)
+        assert(ConnectionSettings(dictionary: ["routing": "gateway"]).routing == .nasGateway)
         var ztOnly = withHome; ztOnly.routing = .zerotierOnly
         assert(ConnectionSettings(dictionary: ztOnly.dictionary) == ztOnly)
         assert(ConnectionSettings(dictionary: ["network": valid.network, "gateway": valid.gateway, "routing": "bogus"]).routing == .nasGateway)
         let ztQR = try QRPayload.encode(ztOnly)
         assert(!ztQR.contains("routing") && !ztQR.contains("zerotier"))
         let ztDecoded = try QRPayload.parse(ztQR)
-        assert(ztDecoded.applying(to: ztOnly).routing == .zerotierOnly && ztDecoded.applying(to: valid).routing == .nasGateway)
+        assert(ztDecoded.applying(to: ztOnly).routing == .zerotierOnly && ztDecoded.applying(to: withHome).routing == .nasGateway)  // scanning keeps the device's own mode
         var ztHome = ztOnly; ztHome.home.nas = ""; ztHome.home.port = "0"
         try ztHome.validate() // the home proxy is unused in ZeroTier-only mode
         ztHome.routing = .nasGateway; rejected(ztHome)
         let ztRules = try OnDemandPolicy.rules(for: ztOnly.home, routing: .zerotierOnly)
         assert(ztRules.count == 2 && ztRules[0] is NEOnDemandRuleDisconnect && ztRules[0].ssidMatch == ["My Home WiFi"])
         assert(ztRules[1] is NEOnDemandRuleConnect && ztRules[1].interfaceTypeMatch == .any)
-        print("Routing mode: migration, persistence, QR exclusion, home validation and On Demand rules: PASS")
+        print("Routing mode: new-install default, legacy migration, persistence, QR exclusion, home validation and On Demand rules: PASS")
         print("Home settings migration, no manual router setup, exact SSID rule order, local subnet checks and QR isolation: PASS")
 
         for text in [valid.network, "zerotier://\(valid.network)", "zerotier://network/\(valid.network)",

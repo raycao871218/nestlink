@@ -127,7 +127,7 @@ public final class MainActivity extends Activity {
         boolean active=TunnelService.alive;
         SharedPreferences s=status(); String phase=active?s.getString("phase","joining"):"disconnected";
         boolean ok=active && phase.equals("connected");
-        boolean full=RoutingMode.usesNasGateway(settings().getString("routing",RoutingMode.NAS_GATEWAY));
+        boolean full=RoutingMode.usesNasGateway(settings().getString("routing",null),settings().getString("network",""));
         boolean busy=active && (phase.equals("joining")||phase.equals("validating")||phase.equals("reconnecting"));
         String heading=getString(R.string.ui_004_ready_when_you_are), description=getString(R.string.ui_005_your_little_nest_is_just_one_tap_away);
         if(active) {
@@ -356,7 +356,8 @@ public final class MainActivity extends Activity {
         qrActions.addView(scan,new LinearLayout.LayoutParams(0,dp(50),1));
         LinearLayout.LayoutParams codeParams=new LinearLayout.LayoutParams(0,dp(50),1);codeParams.leftMargin=dp(8);qrActions.addView(code,codeParams);add(body,qrActions,14);
         scan.setCompoundDrawablesWithIntrinsicBounds(glyph("qr",25),null,null,null);code.setCompoundDrawablesWithIntrinsicBounds(glyph("qr",25),null,null,null);scan.setCompoundDrawablePadding(dp(8));code.setCompoundDrawablePadding(dp(8));scan.setOnClickListener(v -> scanNetwork());code.setOnClickListener(v -> showNetworkCode());
-        String savedRouting=RoutingMode.normalize(draftSettings!=null?draftSettings.getString("routing",settings().getString("routing",RoutingMode.NAS_GATEWAY)):settings().getString("routing",RoutingMode.NAS_GATEWAY));
+        String storedRouting=draftSettings!=null && draftSettings.containsKey("routing")?draftSettings.getString("routing"):settings().getString("routing",null);
+        String savedRouting=RoutingMode.resolve(storedRouting,settings().getString("network",""));
         routingZerotier=new Switch(this);routingZerotier.setText(R.string.routing_zerotier_only);routingZerotier.setTextColor(ink);routingZerotier.setTextSize(19);routingZerotier.setTypeface(inkTypeface);
         routingZerotier.setChecked(RoutingMode.ZEROTIER_ONLY.equals(savedRouting));routingZerotier.setEnabled(!TunnelService.alive);add(body,routingZerotier,18);
         routingHelp=text("",13,muted);add(body,routingHelp,6);
@@ -445,7 +446,7 @@ public final class MainActivity extends Activity {
                 String moon=MoonSettings.format(MoonSettings.parse(moons.getText().toString()));
                 String homeSsid=editHomeSsid.getText().toString(),homeNas=editHomeNas.getText().toString().trim();
                 String routing=routingZerotier.isChecked()?RoutingMode.ZEROTIER_ONLY:RoutingMode.NAS_GATEWAY;
-                boolean proxy=RoutingMode.usesNasGateway(routing);
+                boolean proxy=RoutingMode.NAS_GATEWAY.equals(routing);
                 int homePort=homeEnabled.isChecked()&&proxy?Integer.parseInt(editHomePort.getText().toString().trim()):settings().getInt("homePort",7890);
                 HomeNetworkSettings.validate(homeEnabled.isChecked(),homeSsid,homeNas,homePort,proxy);
                 settings().edit().putString("routing",routing).putBoolean("homeEnabled",homeEnabled.isChecked()).putString("homeSsid",homeSsid).putString("homeNas",homeNas).putInt("homePort",homePort)

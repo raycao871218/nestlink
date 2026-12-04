@@ -13,7 +13,7 @@ Android validation log, newest first. Each entry separates automated checks from
 
 ## 2026-12-04: usage mode (ZeroTier + NAS gateway / ZeroTier only)
 
-Settings add a "ZeroTier only" switch (prefs key `routing`: `gateway` default, `zerotier`), matching iOS. ZeroTier-only builds the TUN with the ZeroTier subnet plus filtered managed routes, no DNS server, `allowFamily(AF_INET6)` so IPv6 is not blocked; the bridge has no default gateway; health requires only NAS TCP. With home switching enabled, the matching home Wi-Fi pauses ZeroTier (no node, no TUN; phase `home`) instead of starting the SOCKS5 path.
+Settings add a "ZeroTier only" switch (prefs key `routing`: `zerotier` or `gateway`; when unset, new installations resolve to `zerotier` and installations with a configured network to `gateway`, see `RoutingMode.resolve`), matching iOS. ZeroTier-only builds the TUN with the ZeroTier subnet plus filtered managed routes, no DNS server, `allowFamily(AF_INET6)` so IPv6 is not blocked; the bridge has no default gateway; health requires only NAS TCP. With home switching enabled, the matching home Wi-Fi pauses ZeroTier (no node, no TUN; phase `home`) instead of starting the SOCKS5 path.
 
 - `python3 tools/test_core.py` (new `RoutingModeTest`), `python3 tools/test_i18n.py`, `./gradlew :app:assembleDebug :app:lintDebug` (0 errors) pass.
 - Not yet verified on a device: NAS and managed-route LAN reachability, ordinary browsing bypassing the NAS, IPv6 not blocked, home Wi-Fi pause/resume, switching modes between connections.
