@@ -1,7 +1,7 @@
 <h1 align="center">NestLink · 窝窝连</h1>
 
 <p align="center">
-  <img src="app/src/main/res/drawable-nodpi/chicken_cutout.png" alt="The round yellow NestLink chicken" width="220">
+  <img src="docs/assets/chicken-dance.gif" alt="The round yellow NestLink chicken flapping its wings and dancing" width="240">
 </p>
 
 <p align="center">

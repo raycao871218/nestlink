@@ -1,7 +1,7 @@
 <h1 align="center">NestLink · 窝窝连</h1>
 
 <p align="center">
-  <img src="app/src/main/res/drawable-nodpi/chicken_cutout.png" alt="窝窝连的黄色圆滚滚小鸡" width="220">
+  <img src="docs/assets/chicken-dance.gif" alt="窝窝连的黄色小鸡扇着翅膀跳舞" width="240">
 </p>
 
 <p align="center">
