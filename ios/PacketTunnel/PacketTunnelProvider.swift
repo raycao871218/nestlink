@@ -26,6 +26,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private var checking = false
     private var hasValidated = false
     private var initialFailures = 0
+    private var managedRoutes: [String] = []
+    private var fullTunnel: Bool { settings.routing.usesNASGateway }
 
     override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
         control.async { self.start(completionHandler) }
@@ -52,7 +54,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
     private func selectTransport() {
         selectionGeneration += 1; let token = selectionGeneration
-        guard settings.home.enabled else { chooseTransport(home: false); return }
+        // ZeroTier-only mode never uses the home proxy; On Demand disconnects at home instead.
+        guard settings.home.enabled, fullTunnel else { chooseTransport(home: false); return }
         var delivered = false
         func deliver(_ ssid: String?) {
             guard self.running, self.selectionGeneration == token, !delivered else { return }
@@ -125,10 +128,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         let hash = SHA256.hash(data: try Data(contentsOf: planet)).map { String(format: "%02x", $0) }.joined()
         guard hash == "ae6e33c4d3d6f5e599dfdfe72260210242a693dce2477578433972caa3694a72" else { throw SettingsError.message("内置 Planet 校验失败") }
         let engine = ZTEngine(); self.engine = engine
-        engine.configurationHandler = { [weak self, weak engine] address, prefix, mtu, status in
+        engine.configurationHandler = { [weak self, weak engine] address, prefix, mtu, status, routes in
             guard let self else { return }; self.control.async {
                 guard self.engine === engine else { return }
-                self.configure(address, prefix: prefix, mtu: mtu, status: status)
+                self.configure(address, prefix: prefix, mtu: mtu, status: status, routes: routes)
             }
         }
         engine.packetHandler = { [weak self] packet in
@@ -165,6 +168,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         try selection.write(to: marker, atomically: true, encoding: .utf8)
         try engine.start(withNetwork: settings.dictionary["network"] as! String,
                          gateway: settings.dictionary["gateway"] as! String,
+                         defaultRoute: fullTunnel,
                          moons: settings.parsedMoons(), store: store, planet: planet)
         let timeout = DispatchWorkItem { [weak self] in
             guard let self, self.startCompletion != nil else { return }
@@ -177,7 +181,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         }
         startTimeout = timeout; control.asyncAfter(deadline: .now() + 50, execute: timeout)
     }
-    private func configure(_ address: String, prefix: Int, mtu: Int, status: Int) {
+    private func configure(_ address: String, prefix: Int, mtu: Int, status: Int, routes: [String]) {
         guard running, !homeMode else { return }
         guard !address.isEmpty else {
             invalidateHealth()
@@ -187,9 +191,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             if !appliedConfiguration.isEmpty { fail(SettingsError.message(message)) }
             return
         }
-        let key = "\(address)/\(prefix)/\(mtu)"
+        let key = "\(address)/\(prefix)/\(mtu)/" + routes.joined(separator: ",")
         guard appliedConfiguration != key else { return }
-        invalidateHealth(); appliedConfiguration = key
+        invalidateHealth(); appliedConfiguration = key; managedRoutes = routes
         configurationGeneration += 1
         let token = configurationGeneration
         // The NAS is a virtual destination, not an outer transport endpoint.
@@ -197,17 +201,24 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         let mask = UInt32.max << (32 - prefix)
         let maskString = [24, 16, 8, 0].map { String((mask >> $0) & 255) }.joined(separator: ".")
         let ipv4 = NEIPv4Settings(addresses: [address], subnetMasks: [maskString])
-        ipv4.includedRoutes = [NEIPv4Route.default()]; config.ipv4Settings = ipv4
-        // Capture and discard IPv6 while this IPv4-only tunnel is active.
-        let ipv6 = NEIPv6Settings(addresses: ["fd4e:6573:744c::1"], networkPrefixLengths: [128])
-        ipv6.includedRoutes = [NEIPv6Route.default()]; config.ipv6Settings = ipv6
-        let dns = NEDNSSettings(servers: [settings.gateway.trimmingCharacters(in: .whitespacesAndNewlines)])
-        dns.matchDomains = [""]; config.dnsSettings = dns; config.mtu = NSNumber(value: mtu)
+        if fullTunnel {
+            ipv4.includedRoutes = [NEIPv4Route.default()]
+            // Capture and discard IPv6 while this IPv4-only tunnel is active.
+            let ipv6 = NEIPv6Settings(addresses: ["fd4e:6573:744c::1"], networkPrefixLengths: [128])
+            ipv6.includedRoutes = [NEIPv6Route.default()]; config.ipv6Settings = ipv6
+            let dns = NEDNSSettings(servers: [settings.gateway.trimmingCharacters(in: .whitespacesAndNewlines)])
+            dns.matchDomains = [""]; config.dnsSettings = dns
+        } else {
+            // ZeroTier only: the virtual subnet plus controller-managed routes. Internet,
+            // DNS and IPv6 stay on the physical network.
+            ipv4.includedRoutes = [NEIPv4Route(destinationAddress: address, subnetMask: maskString)] + routes.compactMap(Self.route)
+        }
+        config.ipv4Settings = ipv4; config.mtu = NSNumber(value: mtu)
         setTunnelNetworkSettings(config) { error in
             self.control.async {
                 guard self.running, self.configurationGeneration == token else { return }
                 if let error { self.fail(error); return }
-                self.phase = "validating"; self.message = "隧道已建立，正在验证 NAS 与互联网"
+                self.phase = "validating"; self.message = self.fullTunnel ? "隧道已建立，正在验证 NAS 与互联网" : "ZeroTier 已建立，正在检测 NAS"
                 self.reasserting = false
                 self.startTimeout?.cancel(); self.startTimeout = nil
                 let done = self.startCompletion; self.startCompletion = nil; done?(nil)
@@ -245,30 +256,35 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         guard running, !appliedConfiguration.isEmpty, !checking else { return }
         checking = true; let token = epoch
         probes.removeAll()
-        var pending = 2
+        let full = homeMode || fullTunnel
+        var pending = full ? 2 : 1
         func result(_ success: Bool, lan: Bool) {
             guard self.running, self.epoch == token else { return }
             if lan { self.lanReady = success } else { self.internetReady = success }
             pending -= 1
             if pending == 0 {
                 self.checking = false; self.checkedAt = Date().timeIntervalSince1970
-                self.phase = self.lanReady && self.internetReady ? "connected" : "degraded"
-                self.message = self.phase == "connected" ? (self.homeMode ? "家庭直连 · NAS 与互联网检测通过，ZeroTier 未运行" : "已连接 · NAS 与互联网检测通过") : "连接待恢复 · 将自动重新检测"
+                self.phase = self.lanReady && (self.internetReady || !full) ? "connected" : "degraded"
+                self.message = self.phase != "connected" ? "连接待恢复 · 将自动重新检测"
+                    : self.homeMode ? "家庭直连 · NAS 与互联网检测通过，ZeroTier 未运行"
+                    : full ? "已连接 · NAS 与互联网检测通过" : "已连接 · 仅 ZeroTier，NAS 检测通过"
                 if self.phase == "connected" {
                     self.hasValidated = true; self.initialFailures = 0
                 } else if !self.hasValidated {
                     self.initialFailures += 1
                     if self.initialFailures >= 2 {
                         let reason = !self.lanReady ? "NAS 的 TCP 检测端口不可达" : "NAS 可达，但隧道 HTTPS 检测未通过（可能涉及 DNS 或出口转发）"
-                        self.fail(SettingsError.message("\(reason)。已自动断开 VPN，恢复原网络；请检查 NAS 网关配置后重试。"))
+                        self.fail(SettingsError.message(full ? "\(reason)。已自动断开 VPN，恢复原网络；请检查 NAS 网关配置后重试。"
+                                                        : "NAS 的 TCP 检测端口不可达。已自动断开 VPN；请检查 NAS 地址、检测端口和 Controller 授权后重试。"))
                     }
                 }
             }
         }
         probes = [
-            TunnelProbe(provider: self, host: homeMode ? settings.home.nas : settings.gateway.trimmingCharacters(in: .whitespacesAndNewlines), port: homeMode ? settings.home.port : settings.port, https: false, queue: control) { result($0, lan: true) },
-            TunnelProbe(provider: self, host: "www.google.com", port: "443", https: true, queue: control) { result($0, lan: false) }
+            TunnelProbe(provider: self, host: homeMode ? settings.home.nas : settings.gateway.trimmingCharacters(in: .whitespacesAndNewlines), port: homeMode ? settings.home.port : settings.port, https: false, queue: control) { result($0, lan: true) }
         ]
+        // ZeroTier only: the internet does not use the tunnel, so there is nothing to verify through it.
+        if full { probes.append(TunnelProbe(provider: self, host: "www.google.com", port: "443", https: true, queue: control) { result($0, lan: false) }) }
     }
     override func handleAppMessage(_ messageData: Data, completionHandler: ((Data?) -> Void)?) {
         control.async {
@@ -280,6 +296,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 self.control.async {
                     var result = snapshot; result["phase"] = self.phase; result["message"] = self.message
                     result["transport"] = self.homeMode ? "home" : "zerotier"
+                    result["routing"] = self.settings.routing.rawValue
+                    if !self.homeMode && !self.fullTunnel { result["routes"] = self.managedRoutes }
                     let fresh = self.checkedAt > 0 && Date().timeIntervalSince1970 - self.checkedAt < 45
                     result["lanReady"] = fresh && self.lanReady; result["internetReady"] = fresh && self.internetReady
                     result["checkedAt"] = self.checkedAt
@@ -304,6 +322,13 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         selectedMode = nil
         guard let engine else { completion(); return }
         engine.stop { self.control.async { self.engine = nil; completion() } }
+    }
+    /// "a.b.c.d/n" from the engine (already filtered and normalised).
+    private static func route(_ text: String) -> NEIPv4Route? {
+        let parts = text.split(separator: "/")
+        guard parts.count == 2, let bits = Int(parts[1]), (1...32).contains(bits) else { return nil }
+        let mask = UInt32.max << (32 - bits)
+        return NEIPv4Route(destinationAddress: String(parts[0]), subnetMask: [24, 16, 8, 0].map { String((mask >> $0) & 255) }.joined(separator: "."))
     }
     override func stopTunnel(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
         control.async {

@@ -8,12 +8,24 @@ import Vision
 struct ScanJoinView: View {
     let language: String
     let onPayload: (QRPayload) -> Void
+    var body: some View {
+        ScanCodeView(language: language, title: "扫码入网", hint: "将入网二维码放入相机画面，或从图片识别。") { onPayload(try QRPayload.parse($0)) }
+    }
+}
+
+/// Camera / photo QR scanner. `onCode` validates locally and throws for unsupported codes;
+/// it must not open URLs itself.
+struct ScanCodeView: View {
+    let language: String
+    let title: String
+    let hint: String
+    let onCode: (String) throws -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var photo: PhotosPickerItem?
     @State private var error: String?
     @State private var processing = false
     private func accept(_ code: String) {
-        do { onPayload(try QRPayload.parse(code)) }
+        do { try onCode(code) }
         catch { self.error = error.localizedDescription }
     }
     var body: some View {
@@ -21,7 +33,7 @@ struct ScanJoinView: View {
             VStack(spacing: 20) {
                 CameraScanner(language: language, onCode: accept)
                     .frame(maxHeight: 420).clipShape(RoundedRectangle(cornerRadius: 12))
-                Text(tr("将入网二维码放入相机画面，或从图片识别。", language)).multilineTextAlignment(.center)
+                Text(tr(hint, language)).multilineTextAlignment(.center)
                 PhotosPicker(selection: $photo, matching: .images) {
                     Label(tr("从图片识别", language), systemImage: "photo")
                 }.buttonStyle(SketchSettingsButtonStyle()).disabled(processing)
@@ -30,7 +42,7 @@ struct ScanJoinView: View {
                 Text(tr("识别在设备本地完成，不上传图片。拒绝相机权限仍可从图片识别。", language)).font(.footnote).foregroundStyle(.secondary)
                 Spacer()
             }.padding(24).background(nestCream)
-                .navigationTitle(tr("扫码入网", language)).navigationBarTitleDisplayMode(.inline)
+                .navigationTitle(tr(title, language)).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("取消", language)) { dismiss() } } }
                 .onChange(of: photo) { _, item in
                     guard let item else { return }; processing = true; error = nil
@@ -43,7 +55,7 @@ struct ScanJoinView: View {
                             let codes = try await Task.detached {
                                 try QRImageCodec.decode(data)
                             }.value
-                            guard codes.count == 1, let code = codes.first else { throw SettingsError.message("请选择只包含一个入网二维码的图片") }
+                            guard codes.count == 1, let code = codes.first else { throw SettingsError.message("请选择只包含一个二维码的图片") }
                             accept(code)
                         } catch { self.error = error.localizedDescription }
                     }

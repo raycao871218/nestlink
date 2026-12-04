@@ -3,13 +3,14 @@ import SwiftUI
 
 struct HomeRoutingSettingsView: View {
     @Binding var home: HomeNetworkSettings
+    var routing: RoutingMode = .nasGateway
     @ObservedObject var vpn: VPNController
     @AppStorage("language") private var language = "en"
     @StateObject private var networkReader = CurrentNetworkReader()
     var body: some View {
         Form {
             Section {
-                Toggle(tr("在家直连，外出自动连接", language), isOn: $home.enabled)
+                Toggle(tr(routing.usesNASGateway ? "在家直连，外出自动连接" : "在家断开，外出自动连接", language), isOn: $home.enabled)
                     .accessibilityIdentifier("homeRouting.enabled").disabled(vpn.serviceEnabled)
             } footer: {
                 Text(tr("开启后，首页按钮用于开启或暂停自动切换。保存设置不会立即连接。", language))
@@ -60,29 +61,38 @@ struct HomeRoutingSettingsView: View {
                         TextField(tr("与系统 Wi-Fi 列表中的名称完全一致", language), text: $home.ssid)
                             .accessibilityIdentifier("homeRouting.ssid")
                     }.padding(.vertical, 4)
+                    if routing.usesNASGateway {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(tr("NAS 局域网 IPv4", language)).font(.headline)
-                        TextField("192.168.1.66", text: $home.nas).keyboardType(.decimalPad)
+                        TextField("192.168.1.20", text: $home.nas).keyboardType(.decimalPad)
                             .accessibilityIdentifier("homeRouting.nas")
                     }.padding(.vertical, 4)
                     LabeledContent(tr("NAS SOCKS5 代理端口", language)) {
                         TextField("7890", text: $home.port).keyboardType(.numberPad).multilineTextAlignment(.trailing)
                             .accessibilityIdentifier("homeRouting.port")
                     }
+                    }
                 } header: { Text(tr("家庭网络", language)) }
                 footer: {
-                    Text(tr("Wi-Fi 名称区分大小写。NAS 地址填写家中局域网地址，不是 ZeroTier 地址。此版本支持同一子网的 NAS 检测。", language))
+                    Text(tr(routing.usesNASGateway ? "Wi-Fi 名称区分大小写。NAS 地址填写家中局域网地址，不是 ZeroTier 地址。此版本支持同一子网的 NAS 检测。" : "Wi-Fi 名称区分大小写。", language))
                 }.disabled(vpn.serviceEnabled)
-                Section {
-                    Text(tr("连接后会自动检测 NAS 代理和互联网；在家不启动 ZeroTier，无需修改 Wi-Fi 网关或 DNS。", language))
-                } header: { Text(tr("连通性检测", language)) }
+                if routing.usesNASGateway {
+                    Section {
+                        Text(tr("连接后会自动检测 NAS 代理和互联网；在家不启动 ZeroTier，无需修改 Wi-Fi 网关或 DNS。", language))
+                    } header: { Text(tr("连通性检测", language)) }
+                }
 
             }
             Section(tr("连接方式", language)) {
-                Text(tr("家庭 Wi-Fi 名称匹配时，通过本地 VPN 直连 NAS 的 SOCKS5 代理，保留系统 VPN 图标，不启动 ZeroTier。", language))
-                Text(tr("离开家庭 Wi-Fi 后自动切换到原来的 ZeroTier 通路；回家后恢复 NAS 直连。", language))
-                Text(tr("NAS 需要提供可供局域网访问的 SOCKS5 或混合代理端口。无需固定 iPad 的 IP，也无需修改路由器。", language))
-                Text(tr("无法读取或匹配 Wi-Fi 名称时使用 ZeroTier。家庭代理故障会提示错误，不会把普通直连误报为代理可用。", language))
+                if routing.usesNASGateway {
+                    Text(tr("家庭 Wi-Fi 名称匹配时，通过本地 VPN 直连 NAS 的 SOCKS5 代理，保留系统 VPN 图标，不启动 ZeroTier。", language))
+                    Text(tr("离开家庭 Wi-Fi 后自动切换到原来的 ZeroTier 通路；回家后恢复 NAS 直连。", language))
+                    Text(tr("NAS 需要提供可供局域网访问的 SOCKS5 或混合代理端口。无需固定 iPad 的 IP，也无需修改路由器。", language))
+                    Text(tr("无法读取或匹配 Wi-Fi 名称时使用 ZeroTier。家庭代理故障会提示错误，不会把普通直连误报为代理可用。", language))
+                } else {
+                    Text(tr("仅 ZeroTier 模式下，连上家庭 Wi-Fi 时系统自动断开 VPN，直接使用家中局域网。", language))
+                    Text(tr("离开家庭 Wi-Fi 后自动连接 ZeroTier；无法读取或匹配 Wi-Fi 名称时也会连接。", language))
+                }
                 Text(tr("家庭 Wi-Fi 配置仅保存在本设备，不随入网码分享。", language)).foregroundStyle(.secondary)
             }.font(.callout)
         }

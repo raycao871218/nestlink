@@ -5,7 +5,7 @@ import java.util.*;
 
 public final class NetworkCoreTest {
     static final long CLIENT=0x021122334455L, NAS=0x0266778899aaL;
-    static final int LOCAL=0x0a0c0011, GATEWAY=0x0a0c0042;
+    static final int LOCAL=0x0a000011, GATEWAY=0x0a000002;
     static class Frame { long mac; int type; byte[] data; Frame(long m,int t,byte[] d){mac=m;type=t;data=d;} }
     static void check(boolean ok,String message) { if(!ok) throw new AssertionError(message); }
     static byte[] packet(int dest) {
@@ -21,8 +21,8 @@ public final class NetworkCoreTest {
         bridge.inboundArp(NAS,EthernetBridge.arp(2,NAS,GATEWAY,CLIENT,LOCAL));
         check(frames.size()==2 && frames.get(1).mac==NAS && frames.get(1).type==0x0800,"ARP response must flush queued IPv4");
         check(EthernetBridge.ip(frames.get(1).data,16)==0x08080808,"do not rewrite original IP destination");
-        frames.clear();bridge.outbound(packet(0x0a0c0022),2000);
-        check(EthernetBridge.ip(frames.get(0).data,24)==0x0a0c0022,"same-subnet ZeroTier peer must resolve directly");
+        frames.clear();bridge.outbound(packet(0x0a000022),2000);
+        check(EthernetBridge.ip(frames.get(0).data,24)==0x0a000022,"same-subnet ZeroTier peer must resolve directly");
         frames.clear();bridge.inboundArp(NAS,EthernetBridge.arp(1,NAS,GATEWAY,0,LOCAL));
         check(frames.size()==1 && frames.get(0).type==0x0806 && frames.get(0).mac==NAS,"answer requests for our IPv4 address");
         frames.clear();bridge.inboundArp(NAS,new byte[2]);bridge.outbound(new byte[19],0);
@@ -30,7 +30,7 @@ public final class NetworkCoreTest {
         check(frames.isEmpty(),"ignore malformed/truncated frames");
         bridge.expire();bridge.outbound(packet(0x08080808),4000);
         check(frames.size()==1 && frames.get(0).type==0x0806,"network switch must invalidate neighbor cache");
-        check(ConnectionSettings.ipv4("192.0.2.66").getHostAddress().equals("192.0.2.66"),"valid gateway");
+        check(ConnectionSettings.ipv4("192.0.2.10").getHostAddress().equals("192.0.2.10"),"valid gateway");
         for(String value:new String[]{"127.1","10.0.0.256","example.com","01.2.3.4","10.0.0.-1","10.0.0.1/24"}) {
             try { ConnectionSettings.ipv4(value); throw new AssertionError("accepted "+value); }
             catch(java.net.UnknownHostException expected) {}

@@ -7,9 +7,12 @@
 #include <vector>
 
 // All addresses are host-order integers. Called only on the engine queue.
+// A zero gateway disables the default route (ZeroTier-only mode); traffic outside
+// the local subnet then follows only the controller's managed routes.
 class IPv4Bridge {
 public:
     using Bytes = std::vector<uint8_t>;
+    struct Route {uint32_t network,mask,via;};
     using Sender = std::function<void(uint64_t, unsigned, const Bytes &)>;
     static uint32_t ip(const uint8_t *p) {
         return uint32_t(p[0])<<24 | uint32_t(p[1])<<16 | uint32_t(p[2])<<8 | p[3];
@@ -28,11 +31,20 @@ public:
         auto putIP=[&](uint32_t ip){for(int i=3;i>=0;--i)b.push_back(ip>>(8*i));};
         putMac(fm);putIP(fi);putMac(tm);putIP(ti);return b;
     }
-    IPv4Bridge(uint64_t m,uint32_t l,unsigned p,uint32_t g,Sender s)
-        : localMac(m),local(l),mask(p ? 0xffffffffU<<(32-p):0),gateway(g),send(s) {}
+    static uint32_t maskOf(unsigned prefix){return prefix?0xffffffffU<<(32-prefix):0;}
+    IPv4Bridge(uint64_t m,uint32_t l,unsigned p,uint32_t g,Sender s,std::vector<Route> r={})
+        : localMac(m),local(l),mask(maskOf(p)),gateway(g),send(s),routes(std::move(r)) {}
+    // Longest-prefix next hop. Returns 0 when the destination is not routable.
+    uint32_t nextHop(uint32_t dest) const {
+        if((dest&mask)==(local&mask))return dest;
+        const Route *best=nullptr;
+        for(const auto &r:routes)if((dest&r.mask)==r.network&&(!best||r.mask>best->mask))best=&r;
+        return best?best->via:gateway;
+    }
     void outbound(const uint8_t *p,size_t n,int64_t now) {
         if(!validIP(p,n))return;
-        auto dest=ip(p+16),next=(dest&mask)==(local&mask)?dest:gateway;
+        auto dest=ip(p+16),next=nextHop(dest);
+        if(!next||next==local)return;
         Bytes data(p,p+((unsigned(p[2])<<8)|p[3]));
         auto found=neighbors.find(next);
         if(found!=neighbors.end()){send(found->second,0x0800,data);return;}
@@ -58,6 +70,7 @@ public:
     void expire(){neighbors.clear();pending.clear();requested.clear();queued=0;}
 private:
     uint64_t localMac;uint32_t local,mask,gateway;Sender send;
+    std::vector<Route> routes;
     std::map<uint32_t,uint64_t> neighbors;
     std::map<uint32_t,int64_t> requested;
     std::map<uint32_t,std::deque<Bytes>> pending;

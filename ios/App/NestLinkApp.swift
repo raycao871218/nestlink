@@ -18,7 +18,20 @@ struct HomeView: View {
     @AppStorage("developer") private var developer = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
+    private var showsInternet: Bool { vpn.settings.routing.usesNASGateway }
     private var detail: String {
+        if !showsInternet {
+            if vpn.automaticEnabled && !vpn.active { return tr("系统会在家庭 Wi-Fi 断开，在其他网络连接 ZeroTier。", language) }
+            if vpn.settings.home.enabled && !vpn.serviceEnabled { return tr("开启后，在家不连接，外出自动连接 ZeroTier。", language) }
+            guard vpn.active else { return tr("通过 ZeroTier 访问家中的 NAS 与虚拟网络。", language) }
+            switch vpn.snapshot["phase"] as? String {
+            case "authorization": return tr("请在 Controller 授权此设备，然后重新连接。", language)
+            case "connected" where vpn.verified: return tr("仅 ZeroTier · NAS 检测通过，上网不经过 NAS。", language)
+            case "degraded": return tr("连接待恢复，将自动重新检测。", language)
+            case "validating", "connected": return tr("正在确认 NAS 是否可达。", language)
+            default: return tr("正在连接家庭网络，首次连接需要授权设备。", language)
+            }
+        }
         if vpn.homeReady { return tr("家庭直连 · 通过局域网 NAS 代理上网，ZeroTier 未运行。", language) }
         if vpn.automaticEnabled && vpn.verified {
             return tr("外出模式 · 通过 ZeroTier 访问家庭 NAS。", language)
@@ -50,7 +63,7 @@ struct HomeView: View {
                             connection(compact: true).frame(maxWidth: .infinity, maxHeight: .infinity)
                             VStack(spacing: 16) {
                                 statusCard("家庭网络", icon: "externaldrive", key: "lanReady")
-                                statusCard("互联网", icon: "globe", key: "internetReady")
+                                if showsInternet { statusCard("互联网", icon: "globe", key: "internetReady") }
                             }.frame(maxWidth: .infinity)
                         }
                     } else if wide {
@@ -167,11 +180,11 @@ struct HomeView: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 20) {
                 statusCard("家庭网络", icon: "externaldrive", key: "lanReady")
-                statusCard("互联网", icon: "globe", key: "internetReady")
+                if showsInternet { statusCard("互联网", icon: "globe", key: "internetReady") }
             }
             VStack(spacing: 12) {
                 statusCard("家庭网络", icon: "externaldrive", key: "lanReady")
-                statusCard("互联网", icon: "globe", key: "internetReady")
+                if showsInternet { statusCard("互联网", icon: "globe", key: "internetReady") }
             }
         }
     }
@@ -202,7 +215,12 @@ struct DeveloperPanel: View {
             LabeledContent(tr("设备 ID", language), value: vpn.node.isEmpty ? "—" : vpn.node)
             LabeledContent(tr("虚拟 IPv4", language), value: vpn.address.isEmpty ? "—" : vpn.address)
             LabeledContent(tr("底层 UDP 发 / 收", language), value: "\(vpn.snapshot["tx"] ?? 0) / \(vpn.snapshot["rx"] ?? 0)")
-            LabeledContent(tr("发送错误", language), value: "\(vpn.snapshot["sendErrors"] ?? 0)")
+            Group {
+                LabeledContent(tr("发送错误", language), value: "\(vpn.snapshot["sendErrors"] ?? 0)")
+                if let routes = vpn.snapshot["routes"] as? [String] {
+                    LabeledContent(tr("下发路由", language), value: routes.isEmpty ? "—" : routes.joined(separator: "\n"))
+                }
+            }
             Button(tr("重新检测连接", language)) { vpn.recheck() }.disabled(vpn.status != .connected)
             if !vpn.node.isEmpty { Button(tr("复制设备 ID", language)) { UIPasteboard.general.string = vpn.node } }
             if vpn.snapshotFresh, let peers = vpn.snapshot["peers"] as? [[String: Any]] {

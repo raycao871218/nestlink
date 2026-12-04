@@ -6,9 +6,11 @@ public final class ConnectionHealth {
     private boolean connected;
     public long epoch() { return epoch; }
     public void invalidate() { epoch++; connected=false; }
-    public boolean accept(long generation, boolean lan, boolean internet) {
+    public boolean accept(long generation, boolean lan, boolean internet) { return accept(generation,lan,internet,true); }
+    /** ZeroTier-only mode does not route the internet through the tunnel, so only the NAS check counts. */
+    public boolean accept(long generation, boolean lan, boolean internet, boolean requireInternet) {
         if(generation!=epoch) return false;
-        connected=lan && internet;
+        connected=lan && (internet || !requireInternet);
         return true;
     }
     public boolean connected() { return connected; }

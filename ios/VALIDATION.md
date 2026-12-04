@@ -1,5 +1,9 @@
 # iPad 原型验证记录
 
+## 2026-12-04：使用方式解耦（待 Xcode 验收）
+
+新增“ZeroTier + NAS 出口／仅 ZeroTier”选择。`sh tools/test_ios.sh` 通过：无默认路由时互联网不进入 ZeroTier、托管路由最长前缀、旧配置迁移、二维码排除、仅 ZeroTier 时家庭设置校验与 Disconnect 按需规则。本机无 Xcode／iOS SDK，仅用 macOS SDK 对 Packet Tunnel、ZTEngine 与界面做了类型检查，未进行 iOS 编译、模拟器或真机测试。待验收：仅 ZeroTier 模式下访问 NAS 与托管路由后的内网、普通上网不经 NAS、家庭 Wi-Fi 自动断开及外出自动连接、两种模式切换后重连。
+
 ## 2026-10-24：自定义 Planet（待 Xcode 验收）
 
 已增加设置草稿中的文件导入、恢复内置、格式校验及传入 Packet Tunnel 的加载逻辑，补充了 Planet 校验、配置往返、二维码排除和切换策略测试。本次环境为 Windows，未执行 iPad 编译及 Swift 测试。需在 Mac 运行 `tools/test_ios.sh` 并构建；真机验收文件选择、取消不保存、自定义根节点连接、重连保留更新、恢复内置及设备 ID 不变。下文历史验证结果不覆盖本次新增功能。

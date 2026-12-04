@@ -2,6 +2,17 @@
 import Foundation
 import Darwin
 
+/// How traffic uses the tunnel. Stored locally only; never shared in join QR codes.
+enum RoutingMode: String, CaseIterable, Identifiable {
+    /// All IPv4 and DNS go through the NAS gateway (mihomo); IPv6 is captured and dropped.
+    case nasGateway = "gateway"
+    /// Only the ZeroTier subnet and controller-managed routes use the tunnel; the internet,
+    /// DNS and IPv6 keep using the physical network.
+    case zerotierOnly = "zerotier"
+    var id: String { rawValue }
+    var usesNASGateway: Bool { self == .nasGateway }
+}
+
 struct ConnectionSettings: Equatable {
     var network = ""
     var gateway = ""
@@ -10,11 +21,13 @@ struct ConnectionSettings: Equatable {
     var customPlanet = ""
     var planetRevision = ""
     var home = HomeNetworkSettings()
+    var routing = RoutingMode.nasGateway
 
     var dictionary: [String: Any] {
         ["network": network.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
          "gateway": gateway.trimmingCharacters(in: .whitespacesAndNewlines),
-         "port": Int(port) ?? 0, "moons": moons, "customPlanet": customPlanet, "planetRevision": planetRevision, "home": home.dictionary]
+         "port": Int(port) ?? 0, "moons": moons, "customPlanet": customPlanet, "planetRevision": planetRevision, "home": home.dictionary,
+         "routing": routing.rawValue]
     }
 
     init(network: String = "", gateway: String = "", port: String = "7890", moons: String = "") {
@@ -28,6 +41,8 @@ struct ConnectionSettings: Equatable {
         customPlanet = dictionary["customPlanet"] as? String ?? ""
         planetRevision = dictionary["planetRevision"] as? String ?? ""
         home = HomeNetworkSettings(dictionary: dictionary["home"] as? [String: Any] ?? [:])
+        // Existing installations keep the original NAS gateway behaviour.
+        routing = (dictionary["routing"] as? String).flatMap(RoutingMode.init(rawValue:)) ?? .nasGateway
     }
     func validate() throws {
         let id = network.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -46,7 +61,7 @@ struct ConnectionSettings: Equatable {
             throw SettingsError.message("NAS 检测端口必须在 1–65535 之间")
         }
         _ = try parsedMoons()
-        try home.validate()
+        try home.validate(proxy: routing.usesNASGateway)
         if !customPlanet.isEmpty {
             guard customPlanet.utf8.count <= 21848, let data = Data(base64Encoded: customPlanet) else {
                 throw SettingsError.message("无法读取有效的 Planet 文件（最多 16 KiB），不支持 Moon 文件。")

@@ -16,6 +16,7 @@ static NSError *engineError(NSString *s){return [NSError errorWithDomain:@"NestL
     ZT_Node *_node;
     uint64_t _network;
     uint32_t _gateway;
+    BOOL _defaultRoute;
     int _socket;
     dispatch_source_t _reader,_timer;
     NSURL *_store;
@@ -97,7 +98,7 @@ static void event(ZT_Node *,void *u,void *,ZT_Event event,const void *){
     }
     return [_store URLByAppendingPathComponent:name];
 }
-- (BOOL)startWithNetwork:(NSString *)network gateway:(NSString *)gateway moons:(NSArray<NSDictionary<NSString *,NSString *> *> *)moons store:(NSURL *)store planet:(NSURL *)planet error:(NSError **)error {
+- (BOOL)startWithNetwork:(NSString *)network gateway:(NSString *)gateway defaultRoute:(BOOL)defaultRoute moons:(NSArray<NSDictionary<NSString *,NSString *> *> *)moons store:(NSURL *)store planet:(NSURL *)planet error:(NSError **)error {
     __block NSError *failure=nil;
     dispatch_sync(_queue,^{
         if(self->_node){failure=engineError(@"引擎已启动");return;}
@@ -105,7 +106,7 @@ static void event(ZT_Node *,void *u,void *,ZT_Event event,const void *){
         self->_moons=[moons copy];self->_observedSince=nowMS();
         self->_network=strtoull(network.UTF8String,nullptr,16);
         in_addr via={};if(inet_pton(AF_INET,gateway.UTF8String,&via)!=1||!self->_network){failure=engineError(@"网络 ID 或 NAS 地址无效");return;}
-        self->_gateway=ntohl(via.s_addr);
+        self->_gateway=ntohl(via.s_addr);self->_defaultRoute=defaultRoute;
         [NSFileManager.defaultManager createDirectoryAtURL:store withIntermediateDirectories:YES
             attributes:@{NSFilePosixPermissions:@0700,NSFileProtectionKey:NSFileProtectionCompleteUntilFirstUserAuthentication} error:&failure];
         if(failure)return;
@@ -159,9 +160,9 @@ static void event(ZT_Node *,void *u,void *,ZT_Event event,const void *){
     if(!_node)return;
     _bridge.reset();_address=@"";_networkName=c?([NSString stringWithUTF8String:c->name]?:@""):@"";
     if(!c||op==ZT_VIRTUAL_NETWORK_CONFIG_OPERATION_DOWN||op==ZT_VIRTUAL_NETWORK_CONFIG_OPERATION_DESTROY){
-        if(self.configurationHandler)self.configurationHandler(@"",0,0,-1);return;
+        if(self.configurationHandler)self.configurationHandler(@"",0,0,-1,@[]);return;
     }
-    if(c->status!=ZT_NETWORK_STATUS_OK){if(self.configurationHandler)self.configurationHandler(@"",0,0,c->status);return;}
+    if(c->status!=ZT_NETWORK_STATUS_OK){if(self.configurationHandler)self.configurationHandler(@"",0,0,c->status,@[]);return;}
     for(unsigned i=0;i<c->assignedAddressCount;++i){
         if(c->assignedAddresses[i].ss_family!=AF_INET)continue;
         auto a=(const sockaddr_in *)&c->assignedAddresses[i];unsigned prefix=ntohs(a->sin_port);uint32_t ip=ntohl(a->sin_addr.s_addr);
@@ -169,15 +170,29 @@ static void event(ZT_Node *,void *u,void *,ZT_Event event,const void *){
         uint32_t mask=0xffffffffU<<(32-prefix);
         if((ip&mask)!=(_gateway&mask)||ip==_gateway){if(self.failureHandler)self.failureHandler(@"NAS 网关必须和虚拟 IP 在同一子网，且不能等于本机地址");return;}
         char text[INET_ADDRSTRLEN];inet_ntop(AF_INET,&a->sin_addr,text,sizeof(text));_address=@(text);
+        // ZeroTier only: follow controller routes whose next hop is on this subnet; never a default route.
+        std::vector<IPv4Bridge::Route> routes;NSMutableArray<NSString *> *routeText=[NSMutableArray array];
+        if(!_defaultRoute)for(unsigned r=0;r<c->routeCount&&r<ZT_MAX_NETWORK_ROUTES;++r){
+            const auto &route=c->routes[r];
+            if(route.target.ss_family!=AF_INET||route.via.ss_family!=AF_INET)continue;
+            auto t=(const sockaddr_in *)&route.target;auto v=(const sockaddr_in *)&route.via;
+            unsigned bits=ntohs(t->sin_port);uint32_t viaIP=ntohl(v->sin_addr.s_addr);
+            if(bits<1||bits>32||(viaIP&mask)!=(ip&mask)||viaIP==ip)continue;
+            uint32_t routeMask=IPv4Bridge::maskOf(bits),network=ntohl(t->sin_addr.s_addr)&routeMask;
+            if(routes.size()>=ZT_MAX_NETWORK_ROUTES)break;
+            routes.push_back({network,routeMask,viaIP});
+            in_addr out={htonl(network)};char routeHost[INET_ADDRSTRLEN];inet_ntop(AF_INET,&out,routeHost,sizeof(routeHost));
+            [routeText addObject:[NSString stringWithFormat:@"%s/%u",routeHost,bits]];
+        }
         uint64_t mac=c->mac;__weak ZTEngine *weakSelf=self;
-        _bridge=std::make_unique<IPv4Bridge>(mac,ip,prefix,_gateway,[weakSelf,mac](uint64_t dest,unsigned type,const IPv4Bridge::Bytes &data){
+        _bridge=std::make_unique<IPv4Bridge>(mac,ip,prefix,_defaultRoute?_gateway:0,[weakSelf,mac](uint64_t dest,unsigned type,const IPv4Bridge::Bytes &data){
             ZTEngine *e=weakSelf;if(e&&e->_node)ZT_Node_processVirtualNetworkFrame(e->_node,nullptr,nowMS(),e->_network,mac,dest,type,0,data.data(),(unsigned)data.size(),&e->_deadline);
-        });
+        },std::move(routes));
         auto result=ZT_Node_multicastSubscribe(_node,nullptr,_network,0xffffffffffffULL,ip);
         if(result!=ZT_RESULT_OK){if(self.failureHandler)self.failureHandler(@"ARP 订阅失败");return;}
-        if(self.configurationHandler)self.configurationHandler(_address,prefix,MIN(1400,c->mtu),c->status);return;
+        if(self.configurationHandler)self.configurationHandler(_address,prefix,MIN(1400,c->mtu),c->status,routeText);return;
     }
-    if(self.configurationHandler)self.configurationHandler(@"",0,0,c->status);
+    if(self.configurationHandler)self.configurationHandler(@"",0,0,c->status,@[]);
 }
 - (void)processPackets:(NSArray<NSData *> *)packets completion:(void (^)(void))completion {
     dispatch_async(_queue,^{if(self->_bridge)for(NSData *p in packets)self->_bridge->outbound((const uint8_t *)p.bytes,p.length,nowMS());completion();});

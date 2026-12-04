@@ -23,17 +23,18 @@ public final class ScanActivity extends Activity implements TextureView.SurfaceT
     private TextureView preview;
     private TextView hint;
     private Camera camera;
-    private boolean resumed,readingImage,finished;
+    private boolean resumed,readingImage,finished,planetMode;
     private int width,height,orientation;
     private long lastFrame;
     private final int paper=Color.rgb(255,251,237),mint=Color.rgb(89,106,48);
     @Override protected void attachBaseContext(Context base) {super.attachBaseContext(AppLanguage.wrap(base));}
     @Override public void onCreate(Bundle saved) {
+        planetMode=getIntent().getBooleanExtra("planet",false);
         super.onCreate(saved);ApprovedArt.initialize(getResources());getWindow().setStatusBarColor(paper);getWindow().setNavigationBarColor(Build.VERSION.SDK_INT>=27?paper:0xff4c2718);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(paper);
-        TextView title=label(getString(R.string.ui_092_find_your_little_nest),23);title.setPadding(dp(24),dp(24),dp(24),dp(12));root.addView(title);
-        hint=label(getString(R.string.ui_093_place_a_network_qr_code_in_the_frame_then),14);hint.setTextColor(0xff7e6b55);hint.setPadding(dp(24),0,dp(24),dp(18));root.addView(hint);
+        TextView title=label(getString(planetMode?R.string.planet_scan:R.string.ui_092_find_your_little_nest),23);title.setPadding(dp(24),dp(24),dp(24),dp(12));root.addView(title);
+        hint=label(getString(planetMode?R.string.planet_scan_hint:R.string.ui_093_place_a_network_qr_code_in_the_frame_then),14);hint.setTextColor(0xff7e6b55);hint.setPadding(dp(24),0,dp(24),dp(18));root.addView(hint);
         FrameLayout view=new FrameLayout(this);preview=new TextureView(this);preview.setSurfaceTextureListener(this);view.addView(preview,new FrameLayout.LayoutParams(-1,-1));view.addView(new GuideView(),new FrameLayout.LayoutParams(-1,-1));root.addView(view,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout buttons=new LinearLayout(this);buttons.setPadding(dp(18),dp(14),dp(18),dp(20));
         Button back=button(getString(R.string.ui_094_back));buttons.addView(back,new LinearLayout.LayoutParams(0,dp(54),1));back.setOnClickListener(v -> finish());
@@ -73,7 +74,7 @@ public final class ScanActivity extends Activity implements TextureView.SurfaceT
             orientation=(info.orientation-rotation+360)%360;camera.setDisplayOrientation(orientation);
             camera.setPreviewTexture(preview.getSurfaceTexture());transform();
             camera.setPreviewCallback((bytes,source) -> frame(bytes,source));camera.startPreview();
-            hint.setText(getString(R.string.ui_093_place_a_network_qr_code_in_the_frame_then));
+            hint.setText(getString(planetMode?R.string.planet_scan_hint:R.string.ui_093_place_a_network_qr_code_in_the_frame_then));
         } catch(Exception e) { closeCamera();hint.setText(getString(R.string.ui_098_the_camera_is_unavailable_try_choosing_a_p)); }
     }
     private void transform() {
@@ -87,8 +88,8 @@ public final class ScanActivity extends Activity implements TextureView.SurfaceT
         if(bytes==null||(long)w*h>bytes.length) {busy.set(false);return;}
         byte[] y=Arrays.copyOf(bytes,w*h);
         try { decoder.execute(() -> {
-            try { String value=QrDecoder.camera(y,w,h);QrPayload.parse(value);runOnUiThread(() -> {if(resumed && source==camera && !readingImage) result(value);}); }
-            catch(IllegalArgumentException e) {runOnUiThread(() -> {if(resumed) hint.setText(getString(R.string.ui_099_that_isn_t_a_supported_network_code_try_an));});}
+            try { String value=QrDecoder.camera(y,w,h);check(value);runOnUiThread(() -> {if(resumed && source==camera && !readingImage) result(value);}); }
+            catch(IllegalArgumentException e) {runOnUiThread(() -> {if(resumed) hint.setText(getString(planetMode?R.string.planet_link_invalid:R.string.ui_099_that_isn_t_a_supported_network_code_try_an));});}
             catch(Exception ignored) {}
             finally {busy.set(false);}
         }); } catch(RejectedExecutionException e) {busy.set(false);}
@@ -114,12 +115,14 @@ public final class ScanActivity extends Activity implements TextureView.SurfaceT
                 try(InputStream input=getContentResolver().openInputStream(uri)) {bitmap=BitmapFactory.decodeStream(input,null,options);}
                 if(bitmap==null) throw new IOException("No bitmap");
                 int[] pixels=new int[bitmap.getWidth()*bitmap.getHeight()];bitmap.getPixels(pixels,0,bitmap.getWidth(),0,0,bitmap.getWidth(),bitmap.getHeight());
-                String value=QrDecoder.image(pixels,bitmap.getWidth(),bitmap.getHeight());QrPayload.parse(value);
+                String value=QrDecoder.image(pixels,bitmap.getWidth(),bitmap.getHeight());check(value);
                 runOnUiThread(() -> {readingImage=false;result(value);});
-            } catch(Exception e) {runOnUiThread(() -> {readingImage=false;hint.setText(getString(R.string.ui_102_we_couldn_t_find_a_network_qr_code_in_that));openCamera();});}
+            } catch(Exception e) {runOnUiThread(() -> {readingImage=false;hint.setText(getString(planetMode?R.string.planet_link_invalid:R.string.ui_102_we_couldn_t_find_a_network_qr_code_in_that));openCamera();});}
             finally {if(bitmap!=null) bitmap.recycle();}
         });
     }
+    /** Validates without opening any URL; join codes and Planet links use separate parsers. */
+    private void check(String value) { if(planetMode) PlanetLink.parse(value); else QrPayload.parse(value); }
     private void result(String value) {if(finished||isDestroyed()) return;finished=true;closeCamera();setResult(RESULT_OK,new Intent().putExtra("qr",value));finish();}
     @Override public void onSurfaceTextureAvailable(SurfaceTexture surface,int width,int height) {openCamera();}
     @Override public void onSurfaceTextureSizeChanged(SurfaceTexture surface,int width,int height) {transform();}

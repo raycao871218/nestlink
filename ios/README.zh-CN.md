@@ -17,6 +17,17 @@
 
 当前仍是开发原型，不是发行版。功能对照与未完成的验收见 [Android 对齐清单](ANDROID_PARITY.md)。iPad 新增可选的家庭 Wi-Fi 按需切换；仍不提供系统级断线保护或独立的开机连接开关。此功能不代表 Android 版已实现。
 
+## 使用方式：ZeroTier + NAS 出口／仅 ZeroTier
+
+Android 在设置中以“仅 ZeroTier”开关提供同样选择，在家时暂停 ZeroTier（Android 无系统按需规则，由前台服务判断）。
+
+在 **连接设置 → 使用方式** 中选择（连接中不可修改，仅保存在本机，不随入网码分享；旧配置默认保持 NAS 出口）：
+
+- **ZeroTier + NAS 出口**（原行为）：`/0` IPv4 与 DNS 经 NAS 的 mihomo 网关，IPv6 进入隧道后丢弃；检测 NAS TCP 与 HTTPS 204。在家可走 NAS SOCKS5 直连。
+- **仅 ZeroTier**：只把虚拟子网和 Controller 下发的 IPv4 路由（下一跳须在虚拟子网内，忽略默认路由）放入隧道；上网、DNS、IPv6 继续使用当前网络。只检测 NAS TCP 端口。开启“在家与外出”时，家庭 Wi-Fi 使用按需 Disconnect 规则（在家不连 VPN），其他网络自动连接 ZeroTier；无需填写 NAS 局域网地址与代理端口。
+
+要通过“仅 ZeroTier”访问家中其他设备，在 Controller 添加托管路由，例如 `192.168.1.0/24 via <NAS 的 ZeroTier IP>`，并在 NAS 上开启转发。暂不应用 Controller 下发的 DNS。
+
 ## 在家直连 NAS，外出使用 ZeroTier（Build 15）
 
 1. 在 **连接设置 → 在家与外出** 启用自动切换，填写家庭 Wi-Fi 名称、NAS 局域网 IPv4 和 SOCKS5／混合代理端口。可用“读取当前网络”填写 Wi-Fi 名称；名称不可读时单独授权或手动填写一次。
@@ -83,6 +94,6 @@ ZeroTier 身份保存在扩展自身的 Application Support 中，目录排除�
 
 App 使用系统 `NETunnelProviderManager` 保存连接参数，并通过 provider message 读取公开状态；不共享身份文件，不需要 App Group。所有核心 API、UDP 接收和 IPv4／ARP 操作在同一串行队列执行；主界面的轮询不驱动隧道生命周期。
 
-Planet 默认使用与 Android 相同的资源，启动时验证 SHA-256。设置支持导入二进制 `planet` 文件（最多 16 KiB）和恢复内置 Planet；需先暂停连接与自动切换，保存后下次连接生效。自定义文件通过 VPN 配置传入扩展，不随入网二维码分享。仅切换所选定义或文件缺失时安装，普通重连保留 ZeroTier 更新的根定义，不修改设备身份。
+Planet 默认使用与 Android 相同的资源，启动时验证 SHA-256。设置支持导入二进制 `planet` 文件（最多 16 KiB）、扫码下载 Planet（HTTPS 链接可附 SHA-256；HTTP 链接必须附 SHA-256，格式见根目录 README）和恢复内置 Planet；需先暂停连接与自动切换，保存后下次连接生效。自定义文件通过 VPN 配置传入扩展，不随入网二维码分享。仅切换所选定义或文件缺失时安装，普通重连保留 ZeroTier 更新的根定义，不修改设备身份。
 
 许可沿用仓库 [LICENSE](../LICENSE) 和 [THIRD_PARTY.md](../THIRD_PARTY.md)。上架前另行核对 VPN 审核、许可与加密出口申报要求。

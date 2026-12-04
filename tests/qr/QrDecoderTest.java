@@ -6,7 +6,7 @@ import com.google.zxing.qrcode.QRCodeWriter;
 import java.util.*;
 
 public final class QrDecoderTest {
-    static final String TEXT="harborlink://join?network=8056c2e21c000001&gateway=192.0.2.2&port=7890&moons=";
+    static final String TEXT="harborlink://join?network=0123456789abcde1&gateway=192.0.2.2&port=7890&moons=";
     public static void main(String[] args) throws Exception {
         Map<EncodeHintType,Object> hints=new EnumMap<>(EncodeHintType.class);hints.put(EncodeHintType.MARGIN,4);
         BitMatrix matrix=new QRCodeWriter().encode(TEXT,BarcodeFormat.QR_CODE,480,480,hints);

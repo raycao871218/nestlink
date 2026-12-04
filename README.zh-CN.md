@@ -16,7 +16,11 @@
 2. 在 App 设置中扫码，或填写网络 ID、NAS 的 ZeroTier IPv4 地址和检测端口；Moon 可选。
 3. 点击连接，允许 VPN，并在 ZeroTier Controller 授权新设备。
 
-自建根服务器可在设置中导入二进制 `planet` 文件（最多 16 KiB），或恢复内置 Planet。Android 需先断开；iPad 需先暂停连接和自动切换。点击保存后下次连接生效，取消不修改。文件仅保存在本机，不随入网二维码分享；设备身份保持不变。
+使用方式（Android 与 iPad 设置中选择；仅保存在本机，不随二维码分享；旧配置默认 NAS 出口）：
+- **ZeroTier + NAS 出口**（默认）：全部 IPv4 与 DNS 经 NAS 的 mihomo 网关，NAS 与 HTTPS 检测均需通过。
+- **仅 ZeroTier**：只有 ZeroTier 子网与 Controller 托管路由（下一跳须在 ZeroTier 子网内，忽略默认路由）走 VPN；上网、DNS、IPv6 仍走当前网络，只检测 NAS。开启“在家与外出”时，家庭 Wi-Fi 下暂停 ZeroTier。访问家中其他设备需在 Controller 添加托管路由，如 `192.168.1.0/24 via <NAS 的 ZeroTier IP>`，并在 NAS 开启转发。
+
+自建根服务器可在设置中导入二进制 `planet` 文件（最多 16 KiB）、**扫码下载 Planet**，或恢复内置 Planet。二维码内容为下载链接：`harborlink://planet?url=<编码后的地址>&sha256=<十六进制>`（也可直接是 `https://` 地址）。HTTPS 可不带 SHA-256；HTTP 必须带，防止传输中被替换。用 `python3 tools/planet_qr.py https://example.com/planet 本地planet文件` 生成链接，再用任意二维码工具生成图片。App 下载前显示来源，最多 16 KiB（未锁定 SHA-256 的链接不允许跳转到 HTTP），校验格式与 SHA-256，只填入设置草稿。为支持 HTTP，Android 开启了明文流量，iOS 在 `ios/AppInfo.plist` 中设置了 `NSAllowsArbitraryLoads`；上架前需重新评估。Android 需先断开；iPad 需先暂停连接和自动切换。点击保存后下次连接生效，取消不修改。文件仅保存在本机，不随入网二维码分享；设备身份保持不变。
 
 NAS TCP 与 HTTPS 检测均通过后显示已连接；检测结果仅代表指定服务和测试站点当时可达。
 

@@ -1,5 +1,21 @@
 # Validation
 
+## 2026-12-04: scan to download Planet (Android and iOS)
+
+`PlanetLink` (Android/iOS, identical encoding, also `tools/planet_qr.py`) parses `harborlink://planet?url=…&sha256=…` or a bare HTTPS URL without opening it. After a confirmation that shows the host, URL and pin, the app downloads over HTTPS only (15 s timeouts, 16 KiB cap, no cookies or cache, redirects to HTTP refused), validates the Planet format and optional SHA-256, and fills the draft; Save applies it on the next connection.
+
+- `tools/test_core.py` (`PlanetLinkTest`) and `tools/test_ios.sh` pass; both assert the same encoded string.
+- Android downloader exercised against a local HTTPS server: success, pinned success, HTTPS→HTTPS redirect succeed; wrong pin, >16 KiB, malformed file, 404, HTTPS→HTTP redirect and untrusted certificate rejected.
+- Pinned HTTP added for self-hosted files: HTTP links are accepted only with `sha256`. Android sets `usesCleartextTraffic`; iOS merges `ios/AppInfo.plist` (`NSAllowsArbitraryLoads`). Both downloaders (Java on the JVM, the Swift downloader as a macOS command-line build) fetched a real pinned HTTP Planet (257 bytes, 1 root) successfully and rejected a wrong pin, an unpinned HTTP link and a 404.
+- Not yet run: the iOS app build with the merged Info.plist, camera scanning of a Planet code on devices.
+
+## 2026-12-04: usage mode (ZeroTier + NAS gateway / ZeroTier only)
+
+Settings add a "ZeroTier only" switch (prefs key `routing`: `gateway` default, `zerotier`), matching iOS. ZeroTier-only builds the TUN with the ZeroTier subnet plus filtered managed routes, no DNS server, `allowFamily(AF_INET6)` so IPv6 is not blocked; the bridge has no default gateway; health requires only NAS TCP. With home switching enabled, the matching home Wi-Fi pauses ZeroTier (no node, no TUN; phase `home`) instead of starting the SOCKS5 path.
+
+- `python3 tools/test_core.py` (new `RoutingModeTest`), `python3 tools/test_i18n.py`, `./gradlew :app:assembleDebug :app:lintDebug` (0 errors) pass.
+- Not yet verified on a device: NAS and managed-route LAN reachability, ordinary browsing bypassing the NAS, IPv6 not blocked, home Wi-Fi pause/resume, switching modes between connections.
+
 The 0.4.0 UI and service changes require these acceptance checks:
 
 - A clean install requires user-supplied network settings; an upgrade retains settings.

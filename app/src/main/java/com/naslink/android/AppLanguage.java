@@ -36,6 +36,7 @@ public final class AppLanguage {
             case "validating": id=R.string.notice_checking;break;
             case "degraded": case "reconnecting": id=R.string.notice_retrying;break;
             case "disconnected": id=R.string.notice_offline;break;
+            case "home": id=R.string.notice_home;break;
             default:id=R.string.notice_joining;
         }
         return localized.getString(id);

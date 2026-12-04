@@ -131,7 +131,7 @@ final class VPNController: ObservableObject {
                 // here also blocks ordinary traffic during joining and reconnecting.
                 tunnel.includeAllNetworks = false
                 manager.protocolConfiguration = tunnel
-                manager.onDemandRules = try OnDemandPolicy.rules(for: self.settings.home)
+                manager.onDemandRules = try OnDemandPolicy.rules(for: self.settings.home, routing: self.settings.routing)
                 manager.isOnDemandEnabled = self.settings.home.enabled
                 manager.localizedDescription = "NestLink · 窝窝连"
                 manager.isEnabled = true

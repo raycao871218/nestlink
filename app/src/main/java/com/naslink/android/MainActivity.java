@@ -27,7 +27,8 @@ public final class MainActivity extends Activity {
     private Button copyDevice;
     private Bundle draftSettings;
     private EditText editNetwork,editGateway,editPort,editMoons,editHomeSsid,editHomeNas,editHomePort;
-    private Switch homeEnabled;
+    private Switch homeEnabled,routingZerotier;
+    private TextView routingHelp,homeHelp;
     private TextView homeNetworkInfo;
     private AlertDialog settingsDialog;
     private String customPlanet="",planetRevision="";
@@ -126,12 +127,14 @@ public final class MainActivity extends Activity {
         boolean active=TunnelService.alive;
         SharedPreferences s=status(); String phase=active?s.getString("phase","joining"):"disconnected";
         boolean ok=active && phase.equals("connected");
+        boolean full=RoutingMode.usesNasGateway(settings().getString("routing",RoutingMode.NAS_GATEWAY));
         boolean busy=active && (phase.equals("joining")||phase.equals("validating")||phase.equals("reconnecting"));
         String heading=getString(R.string.ui_004_ready_when_you_are), description=getString(R.string.ui_005_your_little_nest_is_just_one_tap_away);
         if(active) {
             switch(phase) {
-                case "connected": heading=getString(R.string.ui_015_home_sweet_home); description=getString(R.string.ui_016_home_network_and_internet_are_both_ready); break;
-                case "validating": heading=getString(R.string.ui_017_making_sure_it_s_cozy); description=getString(R.string.ui_018_checking_your_home_network_and_internet); break;
+                case "connected": heading=getString(R.string.ui_015_home_sweet_home); description=getString(full?R.string.ui_016_home_network_and_internet_are_both_ready:R.string.routing_connected); break;
+                case "validating": heading=getString(R.string.ui_017_making_sure_it_s_cozy); description=getString(full?R.string.ui_018_checking_your_home_network_and_internet:R.string.routing_checking); break;
+                case "home": heading=getString(R.string.routing_home_heading); description=getString(R.string.routing_home_paused); break;
                 case "authorization": heading=getString(R.string.ui_019_waiting_for_approval); description=getString(R.string.ui_020_approve_this_device_in_your_zerotier_contr); break;
                 case "degraded": heading=getString(R.string.ui_021_a_little_bump_on_the_way); description=getString(R.string.ui_022_something_isn_t_ready_yet_we_ll_keep_tryin); break;
                 case "reconnecting": heading=getString(R.string.ui_023_finding_our_way_back); description=getString(R.string.ui_024_your_network_changed_reconnecting_for_you); break;
@@ -145,13 +148,17 @@ public final class MainActivity extends Activity {
         if(active && phase.equals("degraded") && s.getBoolean("homeMode",false)) description=getString(R.string.home_degraded);
         title.setText(heading);title.setCompoundDrawables(null,null,null,null);title.setTextColor(ink);title.setBackground(ok?background(0xffdce9bc,20):null);
         connectionProgress.setVisibility(active&&(busy||phase.equals("degraded"))?View.VISIBLE:View.GONE);
-        subtitle.setText(description);subtitle.setVisibility((!active && homeError.isEmpty() || ok)?View.GONE:View.VISIBLE);
+        subtitle.setText(description);subtitle.setVisibility((!active && homeError.isEmpty() || ok && full)?View.GONE:View.VISIBLE);
         boolean authorization=active && (phase.equals("authorization")||phase.equals("joining"));
         copyDevice.setVisibility(authorization && !s.getString("node","").isEmpty()?View.VISIBLE:View.GONE);
         action.setText(active?(busy?getString(R.string.ui_028_cancel_connection):getString(R.string.ui_029_disconnect)):getString(R.string.ui_006_let_s_go_home));
         action.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x22304455),background(peach,12),null)); action.setTextColor(ink);
         setPath(lan,active,s.getBoolean("lanReady",false),phase);
         setPath(internet,active,s.getBoolean("internetReady",false),phase);
+        // ZeroTier only: the internet does not use the tunnel, so there is no internet path to show.
+        ((View)internet.getParent()).setVisibility(full?View.VISIBLE:View.GONE);
+        View pathDivider=((ViewGroup)internet.getParent().getParent()).getChildAt(((ViewGroup)internet.getParent().getParent()).indexOfChild((View)internet.getParent())-1);
+        if(pathDivider!=null) pathDivider.setVisibility(full?View.VISIBLE:View.GONE);
         String network=settings().getString("network","");
         String nameKey="network_name_"+network.toLowerCase(java.util.Locale.ROOT);
         String networkName=network.equalsIgnoreCase(s.getString("networkNameId",""))?s.getString("networkName","").trim():"";
@@ -166,8 +173,8 @@ public final class MainActivity extends Activity {
         boolean dev=settings().getBoolean("developer",false); developerPanel.setVisibility(dev?View.VISIBLE:View.GONE);
         mode.setVisibility(dev || settings().getBoolean("homeEnabled",false)?View.VISIBLE:View.GONE);
         mode.setText(dev?getString(R.string.ui_033_developer_mode_nestlink_0_6_0):getString(R.string.ui_012_one_little_tap_a_little_closer_to_home));
-        if(settings().getBoolean("homeEnabled",false)) mode.setText(s.getBoolean("homeMode",false) && active?R.string.home_path:R.string.home_away_path);
-        if(dev) diagnostics.setText(getString(R.string.ui_034_status)+s.getString("message","")+getString(R.string.ui_035_device)+node+getString(R.string.ui_036_address)+s.getString("address","")+"\n"+s.getString("healthLog","")+"\n"+s.getString("moons","")+"\n"+s.getString("diagnostics",""));
+        if(settings().getBoolean("homeEnabled",false)) mode.setText(s.getBoolean("homeMode",false) && active?(full?R.string.home_path:R.string.routing_home_path):(full?R.string.home_away_path:R.string.routing_away_path));
+        if(dev) diagnostics.setText(getString(R.string.ui_034_status)+s.getString("message","")+getString(R.string.ui_035_device)+node+getString(R.string.ui_036_address)+s.getString("address","")+"\n"+s.getString("healthLog","")+(s.getString("routes","").isEmpty()?"":"\n"+getString(R.string.routing_routes)+s.getString("routes",""))+"\n"+s.getString("moons","")+"\n"+s.getString("diagnostics",""));
         else diagnostics.setText("");
     }
     private void setPath(TextView view,boolean active,boolean ready,String phase) {
@@ -206,6 +213,13 @@ public final class MainActivity extends Activity {
             }
             showSettings();
         }
+        if(request==65) {
+            showSettings();
+            if(result==RESULT_OK && data!=null) {
+                try { confirmPlanetLink(PlanetLink.parse(data.getStringExtra("qr"))); }
+                catch(IllegalArgumentException e) { Toast.makeText(this,R.string.planet_link_invalid,Toast.LENGTH_LONG).show(); }
+            }
+        }
         if(request==63) {
             showSettings();
             if(result==RESULT_OK && data!=null) {
@@ -214,12 +228,42 @@ public final class MainActivity extends Activity {
             }
         }
     }
+    /** Shows where the Planet comes from before any network request; the download only fills the draft. */
+    private void confirmPlanetLink(PlanetLink link) {
+        String message=getString(R.string.planet_download_source,link.host())+"\n"+link.url+"\n\n"
+            +(link.sha256==null?getString(R.string.planet_download_unpinned):"SHA-256 "+link.sha256.substring(0,12)+"…"+(link.insecure()?"\n"+getString(R.string.planet_download_http):""))+"\n\n"+getString(R.string.planet_download_note);
+        new AlertDialog.Builder(this).setTitle(R.string.planet_scan).setMessage(message)
+            .setPositiveButton(R.string.planet_download,(d,w) -> downloadPlanet(link)).setNegativeButton(R.string.ui_052_close,null).show();
+    }
+    private void downloadPlanet(PlanetLink link) {
+        if(TunnelService.alive) { Toast.makeText(this,R.string.planet_disconnect,Toast.LENGTH_LONG).show(); return; }
+        Toast.makeText(this,R.string.planet_downloading,Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            byte[] bytes=null; String error=null;
+            try { bytes=link.download(); }
+            catch(Exception e) { error=e.getMessage(); }
+            final byte[] planet=bytes; final String failure=error;
+            runOnUiThread(() -> {
+                if(isFinishing() || isDestroyed()) return;
+                if(planet==null) {
+                    int id="planet_hash_mismatch".equals(failure)?R.string.planet_hash_mismatch:"planet_invalid".equals(failure)?R.string.planet_invalid:R.string.planet_download_failed;
+                    Toast.makeText(this,id,Toast.LENGTH_LONG).show(); return;
+                }
+                if(TunnelService.alive) { Toast.makeText(this,R.string.planet_disconnect,Toast.LENGTH_LONG).show(); return; }
+                customPlanet=android.util.Base64.encodeToString(planet,android.util.Base64.NO_WRAP);
+                planetRevision=java.util.UUID.randomUUID().toString();
+                if(planetSummary!=null) updatePlanetSummary();
+                Toast.makeText(this,R.string.planet_downloaded,Toast.LENGTH_LONG).show();
+            });
+        },"naslink-planet-download").start();
+    }
     private void captureDraft() {
         if(editNetwork==null) return;
         draftSettings=new Bundle();draftSettings.putString("customPlanet",customPlanet);draftSettings.putString("planetRevision",planetRevision);draftSettings.putString("network",editNetwork.getText().toString());
         draftSettings.putString("gateway",editGateway.getText().toString());draftSettings.putString("port",editPort.getText().toString());
         draftSettings.putString("moons",editMoons.getText().toString());
         if(editHomeSsid!=null) { draftSettings.putString("homeSsid",editHomeSsid.getText().toString()); draftSettings.putString("homeNas",editHomeNas.getText().toString()); draftSettings.putString("homePort",editHomePort.getText().toString()); draftSettings.putBoolean("homeEnabled",homeEnabled.isChecked()); }
+        if(routingZerotier!=null) draftSettings.putString("routing",routingZerotier.isChecked()?RoutingMode.ZEROTIER_ONLY:RoutingMode.NAS_GATEWAY);
     }
     private void scanNetwork() {
         captureDraft();settingsDialog.dismiss();startActivityForResult(new Intent(this,ScanActivity.class),63);
@@ -308,6 +352,10 @@ public final class MainActivity extends Activity {
         qrActions.addView(scan,new LinearLayout.LayoutParams(0,dp(50),1));
         LinearLayout.LayoutParams codeParams=new LinearLayout.LayoutParams(0,dp(50),1);codeParams.leftMargin=dp(8);qrActions.addView(code,codeParams);add(body,qrActions,14);
         scan.setCompoundDrawablesWithIntrinsicBounds(glyph("qr",25),null,null,null);code.setCompoundDrawablesWithIntrinsicBounds(glyph("qr",25),null,null,null);scan.setCompoundDrawablePadding(dp(8));code.setCompoundDrawablePadding(dp(8));scan.setOnClickListener(v -> scanNetwork());code.setOnClickListener(v -> showNetworkCode());
+        String savedRouting=RoutingMode.normalize(draftSettings!=null?draftSettings.getString("routing",settings().getString("routing",RoutingMode.NAS_GATEWAY)):settings().getString("routing",RoutingMode.NAS_GATEWAY));
+        routingZerotier=new Switch(this);routingZerotier.setText(R.string.routing_zerotier_only);routingZerotier.setTextColor(ink);routingZerotier.setTextSize(19);routingZerotier.setTypeface(inkTypeface);
+        routingZerotier.setChecked(RoutingMode.ZEROTIER_ONLY.equals(savedRouting));routingZerotier.setEnabled(!TunnelService.alive);add(body,routingZerotier,18);
+        routingHelp=text("",13,muted);add(body,routingHelp,6);
         EditText network=editNetwork=field(body,getString(R.string.ui_057_zerotier_network_id),settings().getString("network",""),true);
         updateNetworkNameHeading();
         network.addTextChangedListener(new android.text.TextWatcher() {
@@ -329,7 +377,10 @@ public final class MainActivity extends Activity {
         planetSummary=text("",13,muted);add(body,planetSummary,16);updatePlanetSummary();
         Button importPlanet=button(getString(R.string.planet_import),paper,ink);
         Button resetPlanet=button(getString(R.string.planet_reset),paper,ink);
-        add(body,importPlanet,8);add(body,resetPlanet,8);
+        Button scanPlanet=button(getString(R.string.planet_scan),paper,ink);
+        add(body,importPlanet,8);add(body,scanPlanet,8);add(body,resetPlanet,8);
+        scanPlanet.setEnabled(!TunnelService.alive);
+        scanPlanet.setOnClickListener(v -> { if(TunnelService.alive) return; captureDraft();settingsDialog.dismiss();startActivityForResult(new Intent(this,ScanActivity.class).putExtra("planet",true),65); });
         add(body,text(getString(R.string.planet_help),12,muted),8);
         importPlanet.setEnabled(!TunnelService.alive);resetPlanet.setEnabled(!TunnelService.alive);
         importPlanet.setOnClickListener(v -> {
@@ -352,7 +403,8 @@ public final class MainActivity extends Activity {
         editHomeSsid=field(body,getString(R.string.home_ssid),settings().getString("homeSsid",""));
         editHomeNas=field(body,getString(R.string.home_nas_address),settings().getString("homeNas",""));
         editHomePort=field(body,getString(R.string.home_port),String.valueOf(settings().getInt("homePort",7890)));editHomePort.setInputType(2);
-        add(body,text(getString(R.string.home_help),13,muted),10);
+        homeHelp=text("",13,muted);add(body,homeHelp,10);
+        routingZerotier.setOnCheckedChangeListener((v,checked) -> updateRoutingViews());updateRoutingViews();
         homeEnabled.setEnabled(!TunnelService.alive);
         for(EditText field:new EditText[]{editHomeSsid,editHomeNas,editHomePort}) field.setEnabled(!TunnelService.alive);
         if(draftSettings!=null) {
@@ -360,6 +412,7 @@ public final class MainActivity extends Activity {
             editHomeSsid.setText(draftSettings.getString("homeSsid",settings().getString("homeSsid","")));
             editHomeNas.setText(draftSettings.getString("homeNas",settings().getString("homeNas","")));
             editHomePort.setText(draftSettings.getString("homePort",String.valueOf(settings().getInt("homePort",7890))));
+            updateRoutingViews();
             network.setText(draftSettings.getString("network",""));gateway.setText(draftSettings.getString("gateway",""));
             port.setText(draftSettings.getString("port","7890"));moons.setText(draftSettings.getString("moons",""));draftSettings=null;
         }
@@ -387,14 +440,27 @@ public final class MainActivity extends Activity {
                 int number=Integer.parseInt(port.getText().toString().trim()); if(number<1||number>65535) throw new IllegalArgumentException(getString(R.string.ui_068_choose_a_port_from_1_to_65535));
                 String moon=MoonSettings.format(MoonSettings.parse(moons.getText().toString()));
                 String homeSsid=editHomeSsid.getText().toString(),homeNas=editHomeNas.getText().toString().trim();
-                int homePort=homeEnabled.isChecked()?Integer.parseInt(editHomePort.getText().toString().trim()):settings().getInt("homePort",7890);
-                HomeNetworkSettings.validate(homeEnabled.isChecked(),homeSsid,homeNas,homePort);
-                settings().edit().putBoolean("homeEnabled",homeEnabled.isChecked()).putString("homeSsid",homeSsid).putString("homeNas",homeNas).putInt("homePort",homePort)
+                String routing=routingZerotier.isChecked()?RoutingMode.ZEROTIER_ONLY:RoutingMode.NAS_GATEWAY;
+                boolean proxy=RoutingMode.usesNasGateway(routing);
+                int homePort=homeEnabled.isChecked()&&proxy?Integer.parseInt(editHomePort.getText().toString().trim()):settings().getInt("homePort",7890);
+                HomeNetworkSettings.validate(homeEnabled.isChecked(),homeSsid,homeNas,homePort,proxy);
+                settings().edit().putString("routing",routing).putBoolean("homeEnabled",homeEnabled.isChecked()).putString("homeSsid",homeSsid).putString("homeNas",homeNas).putInt("homePort",homePort)
                     .putString("customPlanet",customPlanet).putString("planetRevision",planetRevision).putString("network",net).putString("gateway",nas).putInt("port",number).putString("moons",moon).apply(); dialog.dismiss(); render();
             } catch(Exception e) { Toast.makeText(this,AppLanguage.inputError(this,e),Toast.LENGTH_LONG).show(); }
         })); dialog.show();
         ((View)dialog.getButton(AlertDialog.BUTTON_POSITIVE).getParent()).setVisibility(View.GONE);
         if(dialog.getWindow()!=null) {dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setDimAmount(0f);dialog.getWindow().setStatusBarColor(paper);dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(paper));}
+    }
+    private void updateRoutingViews() {
+        if(routingZerotier==null || homeEnabled==null) return;
+        boolean full=!routingZerotier.isChecked();
+        routingHelp.setText(full?R.string.routing_gateway_help:R.string.routing_zerotier_help);
+        homeEnabled.setText(full?R.string.home_enable:R.string.routing_home_enable);
+        homeHelp.setText(full?R.string.home_help:R.string.routing_home_help);
+        for(EditText field:new EditText[]{editHomeNas,editHomePort}) {
+            ViewGroup parent=(ViewGroup)field.getParent(); View label=parent.getChildAt(parent.indexOfChild(field)-1);
+            field.setVisibility(full?View.VISIBLE:View.GONE); if(label!=null) label.setVisibility(full?View.VISIBLE:View.GONE);
+        }
     }
     private void updatePlanetSummary() {
         planetSummary.setText(customPlanet.isEmpty()?getString(R.string.planet_builtin):getString(R.string.planet_custom)+" · SHA-256 "+BootstrapPolicy.hash(android.util.Base64.decode(customPlanet,android.util.Base64.DEFAULT)).substring(0,12));

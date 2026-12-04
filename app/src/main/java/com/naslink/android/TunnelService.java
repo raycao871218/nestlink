@@ -32,6 +32,8 @@ public final class TunnelService extends VpnService {
     private Node node;
     private long networkId;
     private String gateway;
+    /** False in ZeroTier-only mode: no default route, DNS or home proxy; at home the tunnel pauses. */
+    private boolean fullTunnel=true;
     private EthernetBridge bridge;
     private VirtualNetworkConfig current;
     private String currentAddress="";
@@ -59,7 +61,7 @@ public final class TunnelService extends VpnService {
         starting=true;
         alive=true;
         resetMoonConnectivity();
-        getSharedPreferences("status",0).edit().putString("phase","joining").remove("homeError").putBoolean("homeMode",false).remove("networkName").remove("networkNameId").putBoolean("lanReady",false).putBoolean("internetReady",false).apply();
+        getSharedPreferences("status",0).edit().putString("phase","joining").remove("homeError").remove("routes").putBoolean("homeMode",false).remove("networkName").remove("networkNameId").putBoolean("lanReady",false).putBoolean("internetReady",false).apply();
         try {
             if(prepare(this)!=null) throw new IllegalStateException("尚未授予 VPN 权限");
             android.content.SharedPreferences p=getSharedPreferences("connection",0);
@@ -68,6 +70,7 @@ public final class TunnelService extends VpnService {
             networkId=Long.parseUnsignedLong(id,16);
             gateway=p.getString("gateway","");
             ConnectionSettings.ipv4(gateway);
+            fullTunnel=RoutingMode.usesNasGateway(p.getString("routing",RoutingMode.NAS_GATEWAY));
             NotificationManager nm=getSystemService(NotificationManager.class);
             nm.createNotificationChannel(new NotificationChannel("tunnel",AppLanguage.wrap(this).getString(R.string.notice_channel),NotificationManager.IMPORTANCE_LOW));
             if(Build.VERSION.SDK_INT>=34) startForeground(7,notification("正在启动 ZeroTier"),ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED);
@@ -273,7 +276,7 @@ public final class TunnelService extends VpnService {
                 java.util.Collections.sort(addresses);local=addresses.toString();
             }
             String desired=selected.toString()+"/"+useHome+"/"+local;
-            boolean usable=physical!=null && !physical.equals(lost) && (homeMode?homeProxy!=null:node!=null && udp!=null && !udp.isClosed());
+            boolean usable=physical!=null && !physical.equals(lost) && (homeMode?(!fullTunnel || homeProxy!=null):node!=null && udp!=null && !udp.isClosed());
             if(!routeStability.ready(activeRoute,desired,now,usable)) return;
             boolean preserveZeroTier=!useHome && !homeMode && node!=null;
             if(!preserveZeroTier) stopRoute();
@@ -284,7 +287,8 @@ public final class TunnelService extends VpnService {
             SharedPreferences.Editor status=getSharedPreferences("status",0).edit().putBoolean("homeMode",useHome).remove("homeError");
             if(!preserveZeroTier) status.remove("node").remove("networkName").remove("diagnostics");
             status.apply();
-            if(useHome) startHome(prefs);
+            if(useHome && !fullTunnel) pauseAtHome();
+            else if(useHome) startHome(prefs);
             else { attachNetwork(selected); if(!stopping && node==null) initialize(); }
         } catch(Exception|LinkageError e) { if(homeMode && getSharedPreferences("status",0).getString("homeError","").isEmpty()) getSharedPreferences("status",0).edit().putString("homeError","failed").apply(); shutdown("连接失败："+safe(e)); }
     }
@@ -318,6 +322,11 @@ public final class TunnelService extends VpnService {
             if(!stopping && homeProxy!=null && generation==routeGeneration) { getSharedPreferences("status",0).edit().putString("homeError","failed").apply(); shutdown("家庭代理转发失败"); }
         }));
         invalidateHealth("validating"); publish("家庭 NAS 直连 · 正在验证",true); checkHealth();
+    }
+    /** ZeroTier only: the home LAN is already reachable, so run neither ZeroTier nor a TUN at home. */
+    private void pauseAtHome() {
+        currentAddress=""; invalidateHealth("home");
+        publish("在家 · 直接使用家庭局域网，ZeroTier 已暂停",true);
     }
     private void attachNetwork(Network network) {
         if(stopping) return;
@@ -381,10 +390,18 @@ public final class TunnelService extends VpnService {
             int local=EthernetBridge.ip(ip,0), via=EthernetBridge.ip(ConnectionSettings.ipv4(gateway).getAddress(),0);
             int prefix=address.getPort(), mask=prefix==0?0:-1 << (32-prefix);
             if(prefix<1 || prefix>30 || (local&mask)!=(via&mask) || local==via) throw new IOException("NAS 网关必须在分配的 IPv4 子网内，且不能等于本机地址");
+            java.util.List<EthernetBridge.Route> routes=fullTunnel?java.util.Collections.emptyList():managedRoutes(config,local,prefix);
             closeTun();
             Builder builder=new Builder().setSession(AppLanguage.wrap(this).getString(R.string.vpn_session)).setMtu(Math.min(1400,config.getMtu())).setBlocking(true)
-                .addAddress(address.getAddress(),prefix).addRoute("0.0.0.0",0).addDnsServer(gateway);
-            // IPv6 is deliberately not enabled: Android blocks this family rather than leaking it outside the VPN.
+                .addAddress(address.getAddress(),prefix);
+            if(fullTunnel) builder.addRoute("0.0.0.0",0).addDnsServer(gateway);
+            // IPv6 is deliberately not enabled in NAS gateway mode: Android blocks this family rather than leaking it outside the VPN.
+            else {
+                // ZeroTier only: virtual subnet plus managed routes; internet, DNS and IPv6 stay on the physical network.
+                builder.addRoute(EthernetBridge.format(new EthernetBridge.Route(local,mask,0)).split("/")[0],prefix);
+                for(EthernetBridge.Route r:routes) { String[] parts=EthernetBridge.format(r).split("/"); builder.addRoute(parts[0],Integer.parseInt(parts[1])); }
+                builder.allowFamily(android.system.OsConstants.AF_INET6);
+            }
             if(Build.VERSION.SDK_INT>=29) builder.setMetered(true);
             builder.setConfigureIntent(PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE));
             tun=builder.establish(); if(tun==null) throw new IOException("VPN 授权失效");
@@ -400,7 +417,10 @@ public final class TunnelService extends VpnService {
                 }
             },"naslink-tun-writer").start();
             current=config; currentAddress=address.getAddress().getHostAddress();
-            bridge=new EthernetBridge(config.getMac(),local,prefix,via,(destination,type,data) -> node.processVirtualNetworkFrame(System.currentTimeMillis(),networkId,config.getMac(),destination,type,0,data,deadline));
+            bridge=new EthernetBridge(config.getMac(),local,prefix,fullTunnel?via:0,(destination,type,data) -> node.processVirtualNetworkFrame(System.currentTimeMillis(),networkId,config.getMac(),destination,type,0,data,deadline),routes);
+            StringBuilder routeText=new StringBuilder();
+            for(EthernetBridge.Route r:routes) routeText.append(routeText.length()==0?"":", ").append(EthernetBridge.format(r));
+            getSharedPreferences("status",0).edit().putString("routes",fullTunnel?"":routeText.length()==0?"—":routeText.toString()).apply();
             requireOk(node.multicastSubscribe(networkId,0xffffffffffffL,Integer.toUnsignedLong(local)),"ARP 订阅");
             FileInputStream reader=tunInput;
             new Thread(() -> readTun(reader),"naslink-tun").start();
@@ -408,6 +428,16 @@ public final class TunnelService extends VpnService {
             getSharedPreferences("status",0).edit().putString("phase","validating").apply();
             checkHealth();
         } catch(Exception e) { closeTun(); publish("隧道配置失败："+safe(e),true); }
+    }
+    private static java.util.List<EthernetBridge.Route> managedRoutes(VirtualNetworkConfig config,int local,int prefix) {
+        java.util.List<int[]> candidates=new java.util.ArrayList<>();
+        VirtualNetworkRoute[] routes=config.getRoutes();
+        if(routes!=null) for(VirtualNetworkRoute route:routes) {
+            InetSocketAddress target=route.getTarget(), via=route.getVia();
+            if(target==null || via==null || !(target.getAddress() instanceof Inet4Address) || !(via.getAddress() instanceof Inet4Address)) continue;
+            candidates.add(new int[]{EthernetBridge.ip(target.getAddress().getAddress(),0),target.getPort(),EthernetBridge.ip(via.getAddress().getAddress(),0)});
+        }
+        return EthernetBridge.managedRoutes(local,prefix,candidates);
     }
     private void readTun(FileInputStream input) {
         byte[] buffer=new byte[32768];
@@ -462,6 +492,7 @@ public final class TunnelService extends VpnService {
         final long epoch=connectionHealth.epoch();
         final String nas=homeMode?getSharedPreferences("connection",0).getString("homeNas",""):gateway;
         final int proxyPort=getSharedPreferences("connection",0).getInt(homeMode?"homePort":"port",7890);
+        final boolean requireInternet=homeMode || fullTunnel;
         checking=true;
         try { health.execute(() -> {
             boolean lan=false, internet=false;
@@ -471,18 +502,21 @@ public final class TunnelService extends VpnService {
                 try(java.net.Socket socket=vpn.getSocketFactory().createSocket()) {
                     socket.connect(new InetSocketAddress(nas,proxyPort),5000); lan=true;
                 }
+                // ZeroTier only: the internet does not use the tunnel, so there is nothing to verify through it.
+                if(requireInternet) {
                 request=(javax.net.ssl.HttpsURLConnection)vpn.openConnection(new java.net.URL("https://www.google.com/generate_204"),java.net.Proxy.NO_PROXY);
                 request.setConnectTimeout(8000); request.setReadTimeout(8000); request.setInstanceFollowRedirects(false);
                 int code=request.getResponseCode();
                 if(code!=204) throw new IOException("HTTPS status "+code);
                 internet=true;
+                }
             } catch(Exception e) { failure=e.getClass().getSimpleName()+": "+safe(e); }
             finally { if(request!=null) request.disconnect(); }
             final boolean localOk=lan, internetOk=internet;
             final String log=failure;
             submit(() -> {
                 checking=false;
-                if(stopping || !connectionHealth.accept(epoch,localOk,internetOk)) {
+                if(stopping || !connectionHealth.accept(epoch,localOk,internetOk,requireInternet)) {
                     if(!stopping) checkHealth();
                     return;
                 }
@@ -490,8 +524,8 @@ public final class TunnelService extends VpnService {
                 getSharedPreferences("status",0).edit().putString("phase",phase)
                     .putBoolean("lanReady",localOk).putBoolean("internetReady",internetOk)
                     .putLong("checkedAt",System.currentTimeMillis())
-                    .putString("healthLog",log.isEmpty()?"NAS TCP reachable; VPN HTTPS verified; HTTP 204":log).apply();
-                publish(connectionHealth.connected()?"已连接 · 内网与互联网可用":"连接待恢复 · 将自动重试",true);
+                    .putString("healthLog",log.isEmpty()?(requireInternet?"NAS TCP reachable; VPN HTTPS verified; HTTP 204":"NAS TCP reachable; ZeroTier only, internet not tunneled"):log).apply();
+                publish(!connectionHealth.connected()?"连接待恢复 · 将自动重试":requireInternet?"已连接 · 内网与互联网可用":"已连接 · 仅 ZeroTier，NAS 可达",true);
             });
         }); } catch(RejectedExecutionException e) { checking=false; }
     }

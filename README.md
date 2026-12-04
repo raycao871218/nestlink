@@ -22,7 +22,11 @@ Connected status requires both NAS TCP and HTTPS checks to pass. These checks co
 Device → NestLink VPN → ZeroTier → NAS → Home LAN / Internet
 ```
 
-Custom root servers: import a binary `planet` file (up to 16 KiB) or restore the built-in Planet in settings on Android and iPad. Disconnect first; on iPad also disable automatic switching. Save to apply on the next connection; cancel discards changes. The file stays on this device, is excluded from join QR codes, and preserves the device identity.
+Usage modes (Android and iPad, in settings; stays on this device, excluded from QR codes; existing installs keep the NAS gateway):
+- **ZeroTier + NAS gateway** (default): all IPv4 traffic and DNS go through the NAS mihomo gateway; both NAS and HTTPS checks must pass.
+- **ZeroTier only**: only the ZeroTier subnet and controller-managed routes (next hop inside the ZeroTier subnet, default routes ignored) use the VPN; internet, DNS and IPv6 stay on the current network. Only the NAS check runs. With at home / away enabled, ZeroTier pauses on the home Wi-Fi. To reach other home devices, add a managed route such as `192.168.1.0/24 via <NAS ZeroTier IP>` and enable forwarding on the NAS.
+
+Custom root servers: import a binary `planet` file (up to 16 KiB), **scan a Planet download QR code**, or restore the built-in Planet in settings on Android and iPad. The QR holds a download link: `harborlink://planet?url=<encoded URL>&sha256=<hex>` (a bare `https://` URL also works). HTTPS may omit the SHA-256; plain HTTP is accepted only with it, so the file cannot be swapped in transit. Generate one with `python3 tools/planet_qr.py https://example.com/planet path/to/planet`, then any QR generator. The app shows the source before downloading, downloads at most 16 KiB (unpinned links may not redirect to HTTP), checks the format and pin, and only fills the draft. Allowing pinned HTTP enables cleartext on Android and `NSAllowsArbitraryLoads` on iOS (`ios/AppInfo.plist`); review this before any store release. Disconnect first; on iPad also disable automatic switching. Save to apply on the next connection; cancel discards changes. The file stays on this device, is excluded from join QR codes, and preserves the device identity.
 
 ## Build Android
 
