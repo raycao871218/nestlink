@@ -7,7 +7,7 @@ enum RoutingMode: String, CaseIterable, Identifiable {
     /// All IPv4 and DNS go through the NAS gateway (mihomo); IPv6 is captured and dropped.
     case nasGateway = "gateway"
     /// Only the ZeroTier subnet and controller-managed routes use the tunnel; the internet,
-    /// DNS and IPv6 keep using the physical network.
+    /// DNS and IPv6 keep using the physical network. Default for new installations.
     case zerotierOnly = "zerotier"
     var id: String { rawValue }
     var usesNASGateway: Bool { self == .nasGateway }
@@ -21,7 +21,7 @@ struct ConnectionSettings: Equatable {
     var customPlanet = ""
     var planetRevision = ""
     var home = HomeNetworkSettings()
-    var routing = RoutingMode.nasGateway
+    var routing = RoutingMode.zerotierOnly
 
     var dictionary: [String: Any] {
         ["network": network.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
@@ -41,8 +41,10 @@ struct ConnectionSettings: Equatable {
         customPlanet = dictionary["customPlanet"] as? String ?? ""
         planetRevision = dictionary["planetRevision"] as? String ?? ""
         home = HomeNetworkSettings(dictionary: dictionary["home"] as? [String: Any] ?? [:])
-        // Existing installations keep the original NAS gateway behaviour.
-        routing = (dictionary["routing"] as? String).flatMap(RoutingMode.init(rawValue:)) ?? .nasGateway
+        // A stored choice wins. Without one, a configured network predates this setting and keeps
+        // the NAS gateway it was using; a new installation starts with ZeroTier only (matches Android).
+        routing = (dictionary["routing"] as? String).flatMap(RoutingMode.init(rawValue:))
+            ?? (network.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .zerotierOnly : .nasGateway)
     }
     func validate() throws {
         let id = network.trimmingCharacters(in: .whitespacesAndNewlines)

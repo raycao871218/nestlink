@@ -14,8 +14,10 @@ public final class RoutingModeTest {
         ByteBuffer.wrap(p).putInt(12,LOCAL).putInt(16,dest);return p;
     }
     public static void main(String[] args) {
-        check(RoutingMode.usesNasGateway(null) && RoutingMode.usesNasGateway("") && RoutingMode.usesNasGateway("bogus"),"legacy settings keep the NAS gateway");
-        check(!RoutingMode.usesNasGateway("zerotier") && RoutingMode.normalize("zerotier").equals(RoutingMode.ZEROTIER_ONLY),"ZeroTier only round-trips");
+        check(RoutingMode.resolve(null,"").equals(RoutingMode.ZEROTIER_ONLY) && RoutingMode.resolve(null,null).equals(RoutingMode.ZEROTIER_ONLY),"new installations default to ZeroTier only");
+        check(RoutingMode.resolve(null,"0123456789abcdef").equals(RoutingMode.NAS_GATEWAY) && RoutingMode.resolve("bogus","0123456789abcdef").equals(RoutingMode.NAS_GATEWAY),"configured installations without a stored mode keep the NAS gateway");
+        check(RoutingMode.resolve("zerotier","0123456789abcdef").equals(RoutingMode.ZEROTIER_ONLY) && RoutingMode.resolve("gateway","").equals(RoutingMode.NAS_GATEWAY),"a stored choice always wins");
+        check(!RoutingMode.usesNasGateway(null,"") && RoutingMode.usesNasGateway(null,"0123456789abcdef") && !RoutingMode.usesNasGateway("zerotier","0123456789abcdef"),"usesNasGateway follows resolve");
 
         List<EthernetBridge.Route> routes=EthernetBridge.managedRoutes(LOCAL,24,Arrays.asList(
             new int[]{0xc0a80100,24,NAS},          // home LAN via NAS
@@ -50,6 +52,6 @@ public final class RoutingModeTest {
         catch(IllegalArgumentException expected) {}
         try { HomeNetworkSettings.validate(true," ","",0,false); throw new AssertionError("SSID still required"); }
         catch(IllegalArgumentException expected) {}
-        System.out.println("PASS routing mode default, managed route filtering, no default route, longest prefix, NAS-only health, home validation");
+        System.out.println("PASS routing mode defaults (new: ZeroTier only; configured legacy: NAS gateway; stored choice wins), managed route filtering, no default route, longest prefix, NAS-only health, home validation");
     }
 }

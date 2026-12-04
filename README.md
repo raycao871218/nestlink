@@ -27,7 +27,7 @@ Android 8.0 or later is required. The iPad build is installed from Xcode with yo
 ## First connection
 
 1. Join your NAS to a ZeroTier network. If you want the NAS as your internet exit, also set up its mihomo gateway ([NAS guide](nas/README.md)).
-2. Open NestLink → settings. **Scan to join**, or enter the network ID, the NAS ZeroTier IPv4 address and a check port (default `7890`). If your network uses self-hosted root servers, set the [Planet](#custom-root-servers-planet) first.
+2. Open NestLink → settings. **Scan to join**, or enter the network ID, the NAS ZeroTier IPv4 address and a check port: any TCP port the NAS listens on (default `7890`, the mihomo port; in ZeroTier-only mode use one that is actually open, such as the NAS web UI or SSH). If your network uses self-hosted root servers, set the [Planet](#custom-root-servers-planet) first.
 3. Save, tap **Connect**, allow the VPN, and authorize this device in your ZeroTier controller. While it waits, the app shows the device ID so you can find it in the controller.
 
 “Connected” only appears after real checks pass through the tunnel—never just because an address was assigned. Settings can be edited only while disconnected, and saving never connects by itself.
@@ -36,14 +36,14 @@ Android 8.0 or later is required. The iPad build is installed from Xcode with yo
 
 ### Two ways to connect
 
-Choose in settings. The choice stays on this device and is not included in join codes; existing installations keep the NAS gateway.
+Choose in settings. New installations start with **ZeroTier only**; devices that were already set up before this option existed keep the NAS gateway they were using. The choice stays on this device and is not included in join codes.
 
-| | ZeroTier + NAS gateway (default) | ZeroTier only |
+| | ZeroTier only (default) | ZeroTier + NAS gateway |
 |---|---|---|
-| Through the VPN | All IPv4 traffic and DNS, via the NAS mihomo gateway | Only the ZeroTier subnet and controller-managed routes |
-| Internet, DNS, IPv6 | Via the NAS; IPv6 is blocked | Your current network, unchanged |
-| Shows “Connected” when | NAS check **and** HTTPS check pass | NAS check passes |
-| NAS needs | The mihomo gateway | Just ZeroTier |
+| Through the VPN | Only the ZeroTier subnet and controller-managed routes | All IPv4 traffic and DNS, via the NAS mihomo gateway |
+| Internet, DNS, IPv6 | Your current network, unchanged | Via the NAS; IPv6 is blocked |
+| Shows “Connected” when | NAS check passes | NAS check **and** HTTPS check pass |
+| NAS needs | Just ZeroTier | The mihomo gateway |
 
 In ZeroTier-only mode, reach other devices at home by adding a managed route in your controller, such as `192.168.1.0/24 via <NAS ZeroTier IP>`, and enabling IP forwarding on the NAS. Only routes whose next hop is inside the ZeroTier subnet are used; default routes are ignored.
 

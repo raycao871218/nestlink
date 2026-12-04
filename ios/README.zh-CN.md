@@ -22,10 +22,10 @@
 
 Android 在设置中以“仅 ZeroTier”开关提供同样选择，在家时暂停 ZeroTier（Android 无系统按需规则，由前台服务判断）。
 
-在 **连接设置 → 使用方式** 中选择（连接中不可修改，仅保存在本机，不随入网码分享；旧配置默认保持 NAS 出口）：
+在 **连接设置 → 使用方式** 中选择（连接中不可修改，仅保存在本机，不随入网码分享；新安装默认仅 ZeroTier，此选项出现前已配置的设备保持 NAS 出口）：
 
-- **ZeroTier + NAS 出口**（原行为）：`/0` IPv4 与 DNS 经 NAS 的 mihomo 网关，IPv6 进入隧道后丢弃；检测 NAS TCP 与 HTTPS 204。在家可走 NAS SOCKS5 直连。
-- **仅 ZeroTier**：只把虚拟子网和 Controller 下发的 IPv4 路由（下一跳须在虚拟子网内，忽略默认路由）放入隧道；上网、DNS、IPv6 继续使用当前网络。只检测 NAS TCP 端口。开启“在家与外出”时，家庭 Wi-Fi 使用按需 Disconnect 规则（在家不连 VPN），其他网络自动连接 ZeroTier；无需填写 NAS 局域网地址与代理端口。
+- **ZeroTier + NAS 出口**（原行为，旧配置沿用）：`/0` IPv4 与 DNS 经 NAS 的 mihomo 网关，IPv6 进入隧道后丢弃；检测 NAS TCP 与 HTTPS 204。在家可走 NAS SOCKS5 直连。
+- **仅 ZeroTier**（新安装默认）：只把虚拟子网和 Controller 下发的 IPv4 路由（下一跳须在虚拟子网内，忽略默认路由）放入隧道；上网、DNS、IPv6 继续使用当前网络。只检测 NAS TCP 端口。开启“在家与外出”时，家庭 Wi-Fi 使用按需 Disconnect 规则（在家不连 VPN），其他网络自动连接 ZeroTier；无需填写 NAS 局域网地址与代理端口。
 
 要通过“仅 ZeroTier”访问家中其他设备，在 Controller 添加托管路由，例如 `192.168.1.0/24 via <NAS 的 ZeroTier IP>`，并在 NAS 上开启转发。暂不应用 Controller 下发的 DNS。
 
