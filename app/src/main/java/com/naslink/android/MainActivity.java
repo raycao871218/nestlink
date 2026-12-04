@@ -59,7 +59,7 @@ public final class MainActivity extends Activity {
         LinearLayout root=column(); root.setPadding(dp(20),dp(14),dp(20),dp(18));root.setBackground(new SketchSurface(getResources().getDisplayMetrics().density,paper,"frame")); scroll.addView(root);
         if(getResources().getConfiguration().screenWidthDp>=700) root.setLayoutParams(new android.widget.FrameLayout.LayoutParams(dp(640),-2,Gravity.CENTER_HORIZONTAL));
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView badge=new ImageView(this);badge.setImageResource(R.drawable.approved_chicken);badge.setScaleType(ImageView.ScaleType.FIT_CENTER);badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        ImageView badge=new ImageView(this);badge.setImageResource(R.drawable.chicken_cutout);badge.setScaleType(ImageView.ScaleType.FIT_CENTER);badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams badgeLayout=new LinearLayout.LayoutParams(dp(74),dp(80));badgeLayout.rightMargin=dp(10);header.addView(badge,badgeLayout);
         if("zh".equals(settings().getString("language","en"))) {
             ImageView brand=new ImageView(this);brand.setImageResource(R.drawable.approved_brand);brand.setScaleType(ImageView.ScaleType.FIT_START);brand.setContentDescription(getString(R.string.app_name));
@@ -152,7 +152,7 @@ public final class MainActivity extends Activity {
         boolean authorization=active && (phase.equals("authorization")||phase.equals("joining"));
         copyDevice.setVisibility(authorization && !s.getString("node","").isEmpty()?View.VISIBLE:View.GONE);
         action.setText(active?(busy?getString(R.string.ui_028_cancel_connection):getString(R.string.ui_029_disconnect)):getString(R.string.ui_006_let_s_go_home));
-        action.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x22304455),background(peach,12),null)); action.setTextColor(ink);
+        action.setTextColor(ink);
         setPath(lan,active,s.getBoolean("lanReady",false),phase);
         setPath(internet,active,s.getBoolean("internetReady",false),phase);
         // ZeroTier only: the internet does not use the tunnel, so there is no internet path to show.
@@ -174,7 +174,11 @@ public final class MainActivity extends Activity {
         mode.setVisibility(dev || settings().getBoolean("homeEnabled",false)?View.VISIBLE:View.GONE);
         mode.setText(dev?getString(R.string.ui_033_developer_mode_nestlink_0_6_0):getString(R.string.ui_012_one_little_tap_a_little_closer_to_home));
         if(settings().getBoolean("homeEnabled",false)) mode.setText(s.getBoolean("homeMode",false) && active?(full?R.string.home_path:R.string.routing_home_path):(full?R.string.home_away_path:R.string.routing_away_path));
-        if(dev) diagnostics.setText(getString(R.string.ui_034_status)+s.getString("message","")+getString(R.string.ui_035_device)+node+getString(R.string.ui_036_address)+s.getString("address","")+"\n"+s.getString("healthLog","")+(s.getString("routes","").isEmpty()?"":"\n"+getString(R.string.routing_routes)+s.getString("routes",""))+"\n"+s.getString("moons","")+"\n"+s.getString("diagnostics",""));
+        if(dev) {
+            // Developer-only raw log: labels are localized, engine output is intentionally verbatim.
+            String log=getString(R.string.ui_034_status)+s.getString("message","")+getString(R.string.ui_035_device)+node+getString(R.string.ui_036_address)+s.getString("address","")+"\n"+s.getString("healthLog","")+(s.getString("routes","").isEmpty()?"":"\n"+getString(R.string.routing_routes)+s.getString("routes",""))+"\n"+s.getString("moons","")+"\n"+s.getString("diagnostics","");
+            diagnostics.setText(log);
+        }
         else diagnostics.setText("");
     }
     private void setPath(TextView view,boolean active,boolean ready,String phase) {
@@ -345,7 +349,7 @@ public final class MainActivity extends Activity {
         Button language=button(("zh".equals(settings().getString("language","en"))?"简体中文":"English")+"  ⌄",card,ink);
         languageRow.addView(language,new LinearLayout.LayoutParams(dp(230),dp(48)));add(body,languageRow,4);language.setOnClickListener(v -> chooseLanguage());
         Button guide=button(getString(R.string.guide_title)+"  ›",paper,ink);
-        guide.setCompoundDrawablesWithIntrinsicBounds(glyph("book",24),null,null,null);guide.setCompoundDrawablePadding(dp(12));guide.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);
+        guide.setCompoundDrawablesWithIntrinsicBounds(glyph("book",24),null,null,null);guide.setCompoundDrawablePadding(dp(12));guide.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
         guide.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle(R.string.guide_title).setMessage(connectionHelp()+"\n\n"+getString(R.string.ui_061_disconnect_to_edit_your_connection_moon_he)+"\n\n"+getString(R.string.ui_063_show_connection_logs_peer_paths_and_diagno)).setPositiveButton(R.string.ui_052_close,null).show());
         LinearLayout qrActions=new LinearLayout(this);
         Button scan=button(getString(R.string.ui_055_scan_to_join),paper,mint),code=button(getString(R.string.ui_056_show_qr_code),paper,ink);
@@ -498,7 +502,7 @@ public final class MainActivity extends Activity {
     private void updateNetworkNameHeading() {
         if(networkNameHeading==null||editNetwork==null)return;
         String name=settings().getString("network_name_"+editNetwork.getText().toString().trim().toLowerCase(java.util.Locale.ROOT),"");
-        networkNameHeading.setText(getString(R.string.ui_057_zerotier_network_id)+(name.isEmpty()?"":" · "+name));
+        networkNameHeading.setText(name.isEmpty()?getString(R.string.ui_057_zerotier_network_id):getString(R.string.label_detail,getString(R.string.ui_057_zerotier_network_id),name));
     }
     private org.json.JSONObject moonInfo(MoonSettings.Moon moon) {
         if(!moonSnapshotFresh()) return null;
@@ -514,7 +518,7 @@ public final class MainActivity extends Activity {
             for(MoonSettings.Moon moon:nodes) {org.json.JSONObject info=moonInfo(moon);if(info!=null && "online".equals(info.optString("state"))) online++;}
             String summary=nodes.isEmpty()?getString(R.string.ui_069_not_set_up):getResources().getQuantityString(R.plurals.moon_config_count,nodes.size(),nodes.size());
             if(!nodes.isEmpty()&&moonSnapshotFresh()) summary+=" · "+getString(R.string.moon_reachable_count,online);
-            moonSummary.setText(getString(R.string.ui_060_moon_helpers)+" · "+summary+"  ›");
+            moonSummary.setText(getString(R.string.label_detail_more,getString(R.string.ui_060_moon_helpers),summary));
         } catch(IllegalArgumentException e) {moonSummary.setText(getString(R.string.ui_073_moon_helpers_check_settings));}
     }
     private void refreshMoonConnectivity() {
@@ -609,7 +613,10 @@ public final class MainActivity extends Activity {
                 power.setBounds(left,top,left+dp(56),top+dp(56));power.draw(canvas);
             }
         };
-        return decorateButton(b,value,peach,ink);
+        decorateButton(b,value,peach,ink);
+        GradientDrawable mask=new GradientDrawable();mask.setColor(Color.WHITE);mask.setCornerRadius(dp(24));
+        b.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x224c3c37),background(peach,12),new android.graphics.drawable.InsetDrawable(mask,dp(4))));
+        return b;
     }
     private Button decorateButton(Button b,String value,int color,int foreground) {
         b.setText(value);b.setTextSize(16);b.setAllCaps(false);b.setTextColor(foreground);b.setMinHeight(dp(54));

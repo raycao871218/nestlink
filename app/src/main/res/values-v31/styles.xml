@@ -1,0 +1,7 @@
+<resources>
+    <style name="NestTheme" parent="NestBase">
+        <item name="android:windowSplashScreenBackground">@color/nest_cream</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_chicken</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/nest_cream</item>
+    </style>
+</resources>

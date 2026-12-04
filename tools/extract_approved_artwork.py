@@ -17,8 +17,13 @@ regions={
 }
 android=Path('app/src/main/res/drawable-nodpi')
 ios=Path('ios/App/Assets.xcassets')
+# Android draws its header chicken from chicken_cutout.png and has no connected-badge art.
+ANDROID_UNUSED={'chicken','connected','connected_badge'}
+# iOS draws these with native views or SF Symbols instead.
+IOS_UNUSED={'book','nas','ready','chevron','connected','connected_badge'}
 def save(name,pic):
- pic.save(android/f'approved_{name}.png')
+ if name not in ANDROID_UNUSED: pic.save(android/f'approved_{name}.png')
+ if name in IOS_UNUSED: return
  folder=ios/f'Approved{name.title().replace("_","")}.imageset';folder.mkdir(exist_ok=True)
  pic.save(folder/'art.png');(folder/'Contents.json').write_text(json.dumps({'images':[{'filename':'art.png','idiom':'universal'}],'info':{'author':'xcode','version':1}},indent=2)+'\n',encoding='utf-8')
 for name,rect in regions.items():save(name,im.crop(rect))
@@ -42,8 +47,6 @@ for name,rect in rects.items():
  save(name,pic)
 # Header and app icon both use this exact short, round chicken from the reference.
 chicken=im.crop(regions['chicken'])
-chicken.save(android/'chicken_badge.png')
-chicken.save(ios/'ChickenBadge.imageset/chicken.png')
 icon=Image.new('RGB',(1024,1024),im.getpixel((400,160)))
 scale=min(900/chicken.width,930/chicken.height)
 thumb=chicken.resize((round(chicken.width*scale),round(chicken.height*scale)),Image.Resampling.LANCZOS)

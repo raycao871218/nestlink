@@ -133,7 +133,13 @@ public final class ScanActivity extends Activity implements TextureView.SurfaceT
     private Button button(String text) {Button b=new Button(this);b.setText(text);b.setTextColor(mint);b.setAllCaps(false);b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x22303b43),new SketchSurface(getResources().getDisplayMetrics().density,0xffffd34c),null));return b;}
     private final class GuideView extends View {
         private final Paint paint=new Paint(3);
+        private final float[] corners=new float[32];
         GuideView() {super(ScanActivity.this);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
-        @Override protected void onDraw(Canvas canvas) {float side=Math.min(getWidth(),getHeight())*.72f,l=(getWidth()-side)/2,t=(getHeight()-side)/2,r=l+side,b=t+side,c=dp(24);paint.setColor(0x990a131e);canvas.drawRect(0,0,getWidth(),t,paint);canvas.drawRect(0,b,getWidth(),getHeight(),paint);canvas.drawRect(0,t,l,b,paint);canvas.drawRect(r,t,getWidth(),b,paint);paint.setColor(mint);paint.setStrokeWidth(dp(3));for(float[] line:new float[][]{{l,t,l+c,t},{l,t,l,t+c},{r,t,r-c,t},{r,t,r,t+c},{l,b,l+c,b},{l,b,l,b-c},{r,b,r-c,b},{r,b,r,b-c}}) canvas.drawLine(line[0],line[1],line[2],line[3],paint);}
+        @Override protected void onDraw(Canvas canvas) {float side=Math.min(getWidth(),getHeight())*.72f,l=(getWidth()-side)/2,t=(getHeight()-side)/2,r=l+side,b=t+side,c=dp(24);paint.setColor(0x990a131e);canvas.drawRect(0,0,getWidth(),t,paint);canvas.drawRect(0,b,getWidth(),getHeight(),paint);canvas.drawRect(0,t,l,b,paint);canvas.drawRect(r,t,getWidth(),b,paint);paint.setColor(mint);paint.setStrokeWidth(dp(3));
+            mark(0,l,t,c,c);mark(8,r,t,-c,c);mark(16,l,b,c,-c);mark(24,r,b,-c,-c);canvas.drawLines(corners,paint);}
+        /** One corner bracket: a horizontal and a vertical stroke from (x,y), written into the reused buffer. */
+        private void mark(int i,float x,float y,float dx,float dy) {
+            corners[i]=x;corners[i+1]=y;corners[i+2]=x+dx;corners[i+3]=y;corners[i+4]=x;corners[i+5]=y;corners[i+6]=x;corners[i+7]=y+dy;
+        }
     }
 }
