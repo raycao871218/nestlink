@@ -50,6 +50,25 @@ int main(){
     bridge.inboundARP(peerMac,request.data(),request.size());assert(sent.size()==1&&sent[0].bytes[7]==2);
     // Arbitrary malformed input must never read outside the packet.
     for(size_t n=0;n<64;++n){std::vector<uint8_t> junk(n,0xff);bridge.outbound(junk.data(),n,5000);bridge.inboundARP(peerMac,junk.data(),n);}
+    {
+        // ZeroTier only: no default gateway; managed routes use longest prefix.
+        constexpr uint32_t nas=0x0a010201,router=0x0a010205;
+        std::vector<Frame> out;
+        IPv4Bridge zt(localMac,local,24,0,[&](uint64_t m,unsigned t,const auto &b){out.push_back({m,t,b});},
+                      {{0xc0a80100,0xffffff00,nas},{0xc0a80180,0xffffff80,router}});
+        auto internet=packet(0x08080808);zt.outbound(internet.data(),internet.size(),1000);
+        assert(out.empty()); // internet never enters ZeroTier
+        auto lan=packet(0xc0a80114);zt.outbound(lan.data(),lan.size(),1000);
+        assert(out.size()==1&&IPv4Bridge::ip(out[0].bytes.data()+24)==nas);
+        auto specific=packet(0xc0a801c8);zt.outbound(specific.data(),specific.size(),1000);
+        assert(out.size()==2&&IPv4Bridge::ip(out[1].bytes.data()+24)==router);
+        auto self=packet(local);zt.outbound(self.data(),self.size(),1000);assert(out.size()==2);
+        assert(zt.nextHop(peer)==peer&&zt.nextHop(0x01010101)==0);
+        assert(IPv4Bridge::maskOf(0)==0&&IPv4Bridge::maskOf(32)==0xffffffffU&&IPv4Bridge::maskOf(24)==0xffffff00U);
+        IPv4Bridge full(localMac,local,24,gateway,[](uint64_t,unsigned,const auto &){}, {{0xc0a80100,0xffffff00,nas}});
+        assert(full.nextHop(0x08080808)==gateway&&full.nextHop(0xc0a80101)==nas);
+    }
+    std::cout<<"ZeroTier-only routing: no default route, managed longest-prefix routes: PASS\n";
     std::cout<<"IPv4/ARP routing, spoof rejection, bounds, expiry and malformed packets: PASS\n";
     std::cout<<"Moon roles, actual receive freshness, network changes and future timestamps: PASS\n";
 }

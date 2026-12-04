@@ -12,7 +12,7 @@ static void (*quit_core)(void);
 static int tunnel_fd, result;
 static const unsigned char config[]=
     "tunnel:\n  mtu: 1500\n  ipv4: 198.18.0.1\n"
-    "socks5:\n  address: '192.168.1.66'\n  port: 7890\n  udp: udp\n"
+    "socks5:\n  address: '192.168.1.20'\n  port: 7890\n  udp: udp\n"
     "misc:\n  task-stack-size: 24576\n  log-level: error\n";
 static void *worker(void *unused) {
     result=run_core(config,sizeof(config)-1,tunnel_fd);

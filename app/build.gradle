@@ -18,6 +18,8 @@ android {
     ndkVersion '27.2.12479018'
     externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.22.1' } }
     sourceSets.main.java.srcDir '../vendor/ZeroTierOne/java/src'
+    // The app switches language itself, so every bundle must contain both languages.
+    bundle { language { enableSplit = false } }
 }
 
 dependencies { implementation 'com.google.zxing:core:3.5.3' }

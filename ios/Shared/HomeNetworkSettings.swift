@@ -22,14 +22,17 @@ struct HomeNetworkSettings: Equatable {
         port = String(dictionary["port"] as? Int ?? 7890)
         routerConfigured = dictionary["routerConfigured"] as? Bool ?? false
     }
-    func validate() throws {
+    /// `proxy` is false in ZeroTier-only mode: at home the VPN simply disconnects,
+    /// so the NAS proxy address and port are not used.
+    func validate(proxy: Bool = true) throws {
         guard enabled else { return }
         guard !ssid.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               ssid.utf8.count <= 32, !ssid.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else {
             throw SettingsError.message("请填写准确的家庭 Wi-Fi 名称（SSID，最多 32 字节）")
         }
+        guard proxy else { return }
         guard Self.isPrivateIPv4(nas.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-            throw SettingsError.message("请填写 NAS 的局域网 IPv4 地址，例如 192.168.1.66")
+            throw SettingsError.message("请填写 NAS 的局域网 IPv4 地址，例如 192.168.1.20")
         }
         guard let number = Int(port), (1...65535).contains(number) else {
             throw SettingsError.message("家庭 NAS 代理端口必须在 1–65535 之间")

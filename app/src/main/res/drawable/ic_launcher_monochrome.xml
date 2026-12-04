@@ -1,0 +1,6 @@
+<!-- Android 13+ themed icon: chicken silhouette, about 59dp centred in the 108dp adaptive canvas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="44" android:viewportHeight="44">
+    <group android:translateX="10" android:translateY="9">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M10,5 C7,5 6,8 5,12 C2,16 4,20 9,20 L9,22 L7,22 L7,23 L12,23 L12,20 L15,20 L15,22 L14,22 L14,23 L19,23 L19,22 L17,22 L17,20 C21,18 20,14 18,11 C17,7 15,5 13,5 C15,2 12,1 11,3 C9,1 7,3 10,5 Z"/>
+    </group>
+</vector>

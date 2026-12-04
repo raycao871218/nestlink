@@ -4,10 +4,13 @@ import java.nio.charset.StandardCharsets;
 
 /** Device-local home policy; never included in join codes. */
 public final class HomeNetworkSettings {
-    public static void validate(boolean enabled,String ssid,String nas,int port) {
+    public static void validate(boolean enabled,String ssid,String nas,int port) { validate(enabled,ssid,nas,port,true); }
+    /** proxy=false in ZeroTier-only mode: at home the tunnel simply pauses, so NAS proxy fields are unused. */
+    public static void validate(boolean enabled,String ssid,String nas,int port,boolean proxy) {
         if(!enabled) return;
         if(ssid.trim().isEmpty() || ssid.getBytes(StandardCharsets.UTF_8).length>32 || ssid.chars().anyMatch(Character::isISOControl))
             throw new IllegalArgumentException("home_ssid_invalid");
+        if(!proxy) return;
         if(!isPrivate(nas)) throw new IllegalArgumentException("home_nas_invalid");
         if(port<1 || port>65535) throw new IllegalArgumentException("home_port_invalid");
     }

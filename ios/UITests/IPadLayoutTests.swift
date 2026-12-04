@@ -117,7 +117,7 @@ final class IPadLayoutTests: XCTestCase {
             let form = app.collectionViews.firstMatch
             form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
         }
-        nas.tap(); nas.typeText("192.168.1.66")
+        nas.tap(); nas.typeText("192.168.1.20")
         XCTAssertFalse(app.switches["homeRouting.confirmed"].exists)
         capture("home-local-proxy-settings-en")
         app.navigationBars.buttons.element(boundBy: 0).tap()
@@ -130,7 +130,7 @@ final class IPadLayoutTests: XCTestCase {
             app.collectionViews.firstMatch.swipeUp()
         }
         XCTAssertEqual(app.textFields["homeRouting.ssid"].value as? String, "NestLink Home Test")
-        XCTAssertEqual(app.textFields["homeRouting.nas"].value as? String, "192.168.1.66")
+        XCTAssertEqual(app.textFields["homeRouting.nas"].value as? String, "192.168.1.20")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         app.buttons["settings.cancel"].tap()
         XCTAssertEqual(app.scrollViews.count, 0)

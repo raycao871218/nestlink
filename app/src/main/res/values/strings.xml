@@ -1,20 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="network_name">Network name: %1$s</string>
-    <string name="network_name_pending">Name will appear after joining the network.</string>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="scan_disconnect_apply">Disconnect and fill settings</string>
     <string name="scan_stop_failed">Could not disconnect yet. Try again after disconnecting.</string>
     <string name="ui_001_settings">Settings</string>
     <string name="ui_002_home_is_a_tap_away">Connect to your home network</string>
-    <string name="ui_003_a_cozy_connection_to_your_own_little_corne">Access your LAN and internet through your NAS</string>
     <string name="ui_004_ready_when_you_are">Disconnected</string>
     <string name="ui_005_your_little_nest_is_just_one_tap_away">Check your network settings before connecting.</string>
     <string name="ui_006_let_s_go_home">Connect</string>
     <string name="ui_007_home_network">Home network</string>
     <string name="ui_008_not_connected">Not connected</string>
     <string name="ui_009_internet">Internet</string>
-    <string name="ui_010_your_cozy_corner">Current network</string>
-    <string name="ui_011_let_s_set_up_your_home">Not configured</string>
     <string name="ui_012_one_little_tap_a_little_closer_to_home">ZeroTier · NAS gateway</string>
     <string name="ui_013_developer_tools">Developer tools</string>
     <string name="ui_014_check_connection_again">Check connection again</string>
@@ -33,17 +28,12 @@
     <string name="ui_027_the_connection_stopped_try_again_or_check">Connection stopped. Check settings using the guide below and retry.</string>
     <string name="ui_028_cancel_connection">Cancel connection</string>
     <string name="ui_029_disconnect">Disconnect</string>
-    <string name="ui_030_your_home_is_all_set">Settings saved</string>
-    <string name="ui_031_device_id">Device ID: </string>
-    <string name="ui_032_for_controller_approval"> · For controller approval</string>
     <string name="ui_033_developer_mode_nestlink_0_6_0">Developer mode · NestLink 0.7.5</string>
     <string name="ui_034_status">Status: </string>
     <string name="ui_035_device">\nDevice: </string>
     <string name="ui_036_address">\nAddress: </string>
-    <string name="ui_037_ready">●  Ready</string>
     <string name="ui_038_retrying">Retrying</string>
     <string name="ui_039_checking">Checking</string>
-    <string name="ui_040_disconnect_before_scanning_a_different_net">Disconnect before scanning a different network.</string>
     <string name="ui_041_zerotier_network">ZeroTier network:\n</string>
     <string name="ui_042_nas_gateway">\n\nNAS gateway: </string>
     <string name="ui_043_proxy_port">\nProxy port: </string>
@@ -57,7 +47,6 @@
     <string name="ui_051_share_your_little_nest">Share connection settings</string>
     <string name="ui_052_close">Close</string>
     <string name="ui_053_enter_valid_network_gateway_port_and_moon">Enter valid network, gateway, port and Moon settings first.</string>
-    <string name="ui_054_make_yourself_at_home">Network configuration</string>
     <string name="ui_055_scan_to_join">Scan to join</string>
     <string name="ui_056_show_qr_code">Show QR code</string>
     <string name="ui_057_zerotier_network_id">ZeroTier network ID</string>
@@ -73,9 +62,6 @@
     <string name="ui_067_enter_a_non_zero_16_character_hexadecimal">Enter a non-zero, 16-character hexadecimal network ID.</string>
     <string name="ui_068_choose_a_port_from_1_to_65535">Choose a port from 1 to 65535.</string>
     <string name="ui_069_not_set_up">Not set up</string>
-    <string name="ui_070_configured"> configured</string>
-    <string name="ui_071_reachable"> reachable</string>
-    <string name="ui_072_moon_helpers">Moon helpers · </string>
     <string name="ui_073_moon_helpers_check_settings">Moon helpers · Check settings ›</string>
     <string name="ui_074_not_connected">Not connected</string>
     <string name="ui_075_checking">Checking…</string>
@@ -108,8 +94,6 @@
     <string name="ui_102_we_couldn_t_find_a_network_qr_code_in_that">We couldn’t find a network QR code in that photo. Try another one.</string>
     <string name="app_name">NestLink</string>
     <string name="language">Language</string>
-    <string name="language_hint">Changing language keeps the current connection.</string>
-    <string name="language_choice">English / 简体中文</string>
     <string name="device_id">Device ID: %1$s</string>
     <string name="input_error">Please check the connection settings.</string>
     <string name="moon_error">Check the Moon ID and optional Seed ID.</string>
@@ -124,19 +108,15 @@
     <string name="vpn_session">NestLink · VPN</string>
     <string name="notice_stop">Disconnect</string>
 <plurals name="moon_config_count"><item quantity="one">%1$d helper</item><item quantity="other">%1$d helpers</item></plurals>
-<string name="moon_reachable_count">%1$d reachable</string>
+<string name="moon_reachable_count" tools:ignore="PluralsCandidate">%1$d reachable</string>
     <string name="guide_title">Connection guide</string>
     <string name="guide_steps">1. Join your NAS to the same ZeroTier network and enable its mihomo gateway.\n2. Scan a QR code or enter the network ID, NAS virtual IPv4 and check port.\n3. Allow the system VPN configuration and authorize this device in your ZeroTier controller.</string>
-    <string name="guide_configure">Configure network</string>
     <string name="guide_authorization">Open this network in your ZeroTier controller. Find the device ID shown above in Members, authorize it and confirm an IPv4 address is assigned. Do not enter your controller password in this app.</string>
     <string name="guide_lan">NAS unreachable: check that the NAS is online, on the same ZeroTier network, and that its gateway IPv4 and check port are correct.</string>
     <string name="guide_internet">Internet check failed: check mihomo, DNS and internet routing on the NAS. Try a LAN address in your browser first.</string>
     <string name="guide_recovery">Checks retry after network changes. If failures persist, disconnect, check settings and reconnect.</string>
     <string name="copy_device_id">Copy device ID</string>
     <string name="device_id_copied">Device ID copied</string>
-    <string name="guide_summary">Setup, authorization and troubleshooting</string>
-    <string name="profile_hint">Connected through ZeroTier</string>
-    <string name="home_nas">Home NAS</string>
     <string name="path_available">Available</string>
     <string name="home_enable">At home / away: automatic switching</string>
     <string name="home_ssid">Home Wi-Fi name (SSID)</string>
@@ -154,7 +134,7 @@
     <string name="home_away_path">Automatic switching · ZeroTier when away</string>
     <string name="home_subnet_error">Home NAS must be on the current Wi-Fi IPv4 subnet.</string>
     <string name="home_ssid_invalid">Enter the exact home Wi-Fi name (up to 32 UTF-8 bytes).</string>
-    <string name="home_nas_invalid">Enter a private NAS IPv4 address, such as 192.168.1.66.</string>
+    <string name="home_nas_invalid">Enter a private NAS IPv4 address, such as 192.168.1.20.</string>
     <string name="home_port_invalid">NAS SOCKS5 port must be from 1 to 65535.</string>
     <string name="home_failed">Home NAS proxy failed. Check the NAS address, SOCKS5 port and Wi-Fi connection, then reconnect.</string>
     <string name="home_degraded">Home proxy checks failed; retrying. Check that the NAS SOCKS5 service supports TCP and UDP.</string>
@@ -163,8 +143,35 @@
     <string name="planet_reset">Restore built-in Planet</string>
     <string name="planet_builtin">Planet: built-in</string>
     <string name="planet_custom">Planet: custom</string>
-    <string name="planet_help">Import a binary planet file from your root server administrator (up to 16 KiB). Save to apply on the next connection. Planet stays on this device and is excluded from QR codes.</string>
+    <string name="planet_help">Import a binary planet file from your root server administrator (up to 16 KiB), or scan their download QR code. Save to apply on the next connection. Planet stays on this device and is excluded from QR codes.</string>
     <string name="planet_invalid">Cannot read a valid Planet file (up to 16 KiB). Moon files are not supported.</string>
     <string name="planet_disconnect">Disconnect before changing Planet.</string>
     <string name="planet_picker_unavailable">No file picker is available.</string>
+    <string name="routing_zerotier_only">ZeroTier only (internet not via NAS)</string>
+    <string name="routing_gateway_help">Off: ZeroTier + NAS gateway. All IPv4 traffic and DNS go through the NAS mihomo gateway.</string>
+    <string name="routing_zerotier_help">On: only the ZeroTier network and controller-managed routes use the VPN. Internet, DNS and IPv6 keep using your current network.</string>
+    <string name="routing_connected">ZeroTier only · NAS check passed. Internet traffic does not use the NAS.</string>
+    <string name="routing_checking">Checking that the NAS is reachable…</string>
+    <string name="routing_home_heading">At home</string>
+    <string name="routing_home_paused">On your home Wi-Fi, ZeroTier is paused and the home LAN is used directly.</string>
+    <string name="routing_home_enable">At home / away: pause ZeroTier at home</string>
+    <string name="routing_home_help">On the matching home Wi-Fi, ZeroTier pauses and the home LAN is used directly. Away, or if the Wi-Fi name is unavailable, ZeroTier connects. Start/pause with the home button; saving does not connect. Settings stay on this device and are excluded from QR codes.</string>
+    <string name="routing_home_path">At home · ZeroTier paused</string>
+    <string name="routing_away_path">Automatic switching · ZeroTier when away</string>
+    <string name="routing_routes">Managed routes: </string>
+    <string name="notice_home">At home · ZeroTier paused</string>
+    <string name="planet_scan">Scan to download Planet</string>
+    <string name="planet_scan_hint">Place a Planet download QR code in the frame, or choose a photo.</string>
+    <string name="planet_link_invalid">No valid Planet download link found. HTTP links must include a SHA-256.</string>
+    <string name="planet_download_source">Download a Planet from %1$s?</string>
+    <string name="planet_download_unpinned">This code has no SHA-256 pin; only the file format is checked. Use codes from your root server administrator only.</string>
+    <string name="planet_download_note">The file is checked locally and applied on the next connection after you save.</string>
+    <string name="planet_download">Download</string>
+    <string name="planet_download_http">Unencrypted HTTP: the file is accepted only if it matches this SHA-256.</string>
+    <string name="planet_downloading">Downloading Planet…</string>
+    <string name="planet_downloaded">Planet downloaded. Save to apply on the next connection.</string>
+    <string name="planet_download_failed">Could not download the Planet. Check the link and your current network.</string>
+    <string name="planet_hash_mismatch">The downloaded Planet does not match the SHA-256 in the QR code.</string>
+    <string name="label_detail">%1$s · %2$s</string>
+    <string name="label_detail_more">%1$s · %2$s  ›</string>
 </resources>

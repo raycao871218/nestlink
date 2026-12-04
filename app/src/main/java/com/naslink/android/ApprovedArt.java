@@ -12,6 +12,14 @@ import java.util.HashMap;
 final class ApprovedArt {
     private static Resources resources;
     private static final HashMap<Integer,Bitmap> images=new HashMap<>();
+    // These fragments were cropped from a yellow button. Render only their ink,
+    // so the live button texture and pressed ripple show through consistently.
+    private static final ColorFilter buttonInk=new ColorMatrixColorFilter(new ColorMatrix(new float[]{
+        0,0,0,0,76,
+        0,0,0,0,39,
+        0,0,0,0,24,
+        -1.8f,0,0,0,396
+    }));
     static void initialize(Resources r){resources=r;}
     static Bitmap bitmap(int id){Bitmap b=images.get(id);if(b==null){b=BitmapFactory.decodeResource(resources,id);images.put(id,b);}return b;}
     static int textArt(String value){
@@ -44,7 +52,11 @@ final class ApprovedArt {
         Bitmap b=bitmap(id);float s=Math.min(area.width()/b.getWidth(),area.height()/b.getHeight());
         float w=b.getWidth()*s,h=b.getHeight()*s;
         float x=(gravity&Gravity.HORIZONTAL_GRAVITY_MASK)==Gravity.CENTER_HORIZONTAL?area.centerX()-w/2:area.left;
-        canvas.drawBitmap(b,null,new RectF(x,area.centerY()-h/2,x+w,area.centerY()+h/2),paint);
+        Paint drawing=paint;
+        if(id==R.drawable.approved_power || id==R.drawable.approved_connect || id==R.drawable.approved_disconnect){
+            drawing=new Paint(paint);drawing.setColorFilter(buttonInk);
+        }
+        canvas.drawBitmap(b,null,new RectF(x,area.centerY()-h/2,x+w,area.centerY()+h/2),drawing);
     }
     static boolean drawLabel(Canvas c,TextView v){
         // Large accessibility text and arbitrary/dynamic strings retain native layout.
@@ -63,8 +75,8 @@ final class ApprovedArt {
         if(rightIcon!=null){c.save();c.translate(v.getWidth()-v.getPaddingRight()-rightIcon.getBounds().width(),(v.getHeight()-rightIcon.getBounds().height())/2f);if(value.endsWith("⌄"))c.rotate(90,rightIcon.getBounds().width()/2f,rightIcon.getBounds().height()/2f);rightIcon.draw(c);c.restore();}
         if(profile){
             float mid=area.top+area.height()*.52f;
-            fit(c,R.drawable.approved_home_nas,new RectF(area.left,area.top,area.right,mid),Gravity.LEFT,p);
-            fit(c,R.drawable.approved_profile_hint,new RectF(area.left,mid,area.right,area.bottom),Gravity.LEFT,p);
+            fit(c,R.drawable.approved_home_nas,new RectF(area.left,area.top,area.right,mid),Gravity.START,p);
+            fit(c,R.drawable.approved_profile_hint,new RectF(area.left,mid,area.right,area.bottom),Gravity.START,p);
         }else fit(c,id,area,v.getGravity(),p);
         return true;
     }

@@ -36,6 +36,37 @@ struct SettingsTests {
         assert(reapplied.customPlanet == custom.customPlanet)
         var invalidPlanet = valid; invalidPlanet.customPlanet = "invalid"; rejected(invalidPlanet)
         print("Planet validation, import/reset selection, persistence and QR exclusion: PASS")
+        func rejectLink(_ text: String) {
+            do { _ = try PlanetLink.parse(text); fatalError("Invalid Planet link accepted: \(text)") } catch {}
+        }
+        let planetHash = PlanetLink.hash(planet)
+        let bare = try PlanetLink.parse("  https://example.com/zt/planet  ")
+        assert(bare.url.absoluteString == "https://example.com/zt/planet" && bare.sha256 == nil && bare.host == "example.com")
+        let pinnedCode = try PlanetLink.encode(URL(string: "https://example.com/zt/planet?v=2&x=%2B+1")!, planet: planet)
+        assert(pinnedCode == "harborlink://planet?url=https%3A%2F%2Fexample.com%2Fzt%2Fplanet%3Fv%3D2%26x%3D%252B%2B1&sha256=" + planetHash, pinnedCode)
+        let pinned = try PlanetLink.parse(pinnedCode)
+        assert(pinned.url.absoluteString == "https://example.com/zt/planet?v=2&x=%2B+1" && pinned.sha256 == planetHash)
+        // Java URLEncoder output (identical bytes for this URL) must decode identically.
+        let javaEncoded = try PlanetLink.parse("harborlink://planet?url=https%3A%2F%2Fexample.com%2Fp%3Fx%3D%252B%2B1")
+        assert(javaEncoded.url.absoluteString == "https://example.com/p?x=%2B+1")
+        let upperHash = try PlanetLink.parse("harborlink://planet?url=https%3A%2F%2Fexample.com%2Fp&sha256=" + planetHash.uppercased())
+        assert(upperHash.sha256 == planetHash)
+        try pinned.verify(planet); try bare.verify(planet)
+        let httpLink = try PlanetLink.parse(try PlanetLink.encode(URL(string: "http://example.com/planet")!, planet: planet))
+        assert(httpLink.url.absoluteString == "http://example.com/planet" && httpLink.insecure && httpLink.sha256 == planetHash && !pinned.insecure)
+        try httpLink.verify(planet)
+        var changedPlanet = planet; changedPlanet[changedPlanet.count - 1] ^= 1
+        do { try PlanetLink(url: bare.url, sha256: PlanetLink.hash(changedPlanet)).verify(planet); fatalError("Hash mismatch accepted") } catch {}
+        do { try bare.verify(Data(count: 10)); fatalError("Invalid Planet accepted") } catch {}
+        for text in ["", "http://example.com/planet", "ftp://example.com/planet", "https:///planet", "https://user:pw@example.com/planet",
+                     "harborlink://planet?url=http%3A%2F%2Fexample.com%2Fplanet", "harborlink://planet?url=https%3A%2F%2Fexample.com%2Fp&sha256=abc",
+                     "harborlink://planet?url=https%3A%2F%2Fexample.com%2Fp&url=https%3A%2F%2Fexample.com%2Fq",
+                     "harborlink://planet?url=https%3A%2F%2Fexample.com%2Fp&token=x", "harborlink://planet?sha256=" + planetHash,
+                     "harborlink://join?network=0123456789abcdef", "harborlink://planet?url=https%3A%2F%2Fexample.com%2Fp#x",
+                     "0123456789abcdef", "https://" + String(repeating: "a", count: 2050) + ".com/planet", String(repeating: "x", count: 4097)] {
+            rejectLink(text)
+        }
+        print("Planet links: HTTPS or SHA-256-pinned HTTP, strict query, Android-compatible encoding, format and hash verification: PASS")
         assert(ConnectionSettings(dictionary: valid.dictionary) == valid)
         rejected(ConnectionSettings(network: "0000000000000000", gateway: "10.1.2.1"))
         rejected(ConnectionSettings(network: "+123456789abcdef", gateway: "10.1.2.1"))
@@ -54,7 +85,7 @@ struct SettingsTests {
         let legacy = ConnectionSettings(dictionary: ["network": valid.network, "gateway": valid.gateway])
         assert(!legacy.home.enabled && !legacy.home.routerConfigured)
         var home = HomeNetworkSettings()
-        home.enabled = true; home.ssid = "My Home WiFi"; home.nas = "192.168.1.66"; home.routerConfigured = true
+        home.enabled = true; home.ssid = "My Home WiFi"; home.nas = "192.168.1.20"; home.routerConfigured = true
         try home.validate()
         var withHome = valid; withHome.home = home
         assert(ConnectionSettings(dictionary: withHome.dictionary) == withHome)
@@ -73,16 +104,32 @@ struct SettingsTests {
         invalidHome = withHome; invalidHome.home.nas = "8.8.8.8"; rejected(invalidHome)
         invalidHome = withHome; invalidHome.home.nas = "127.0.0.1"; rejected(invalidHome)
         invalidHome = withHome; invalidHome.home.port = "0"; rejected(invalidHome)
-        for ip in ["10.0.0.1", "172.16.0.1", "172.31.255.254", "192.168.1.66"] { assert(HomeNetworkSettings.isPrivateIPv4(ip)) }
+        for ip in ["10.0.0.1", "172.16.0.1", "172.31.255.254", "192.168.1.20"] { assert(HomeNetworkSettings.isPrivateIPv4(ip)) }
         for ip in ["172.15.0.1", "172.32.0.1", "192.169.1.1", "169.254.1.2", "::1", "999.1.2.3"] { assert(!HomeNetworkSettings.isPrivateIPv4(ip)) }
-        assert(HomeNetworkSettings.sameSubnet("192.168.1.66", address: "192.168.1.10", mask: "255.255.255.0"))
-        assert(!HomeNetworkSettings.sameSubnet("10.12.0.66", address: "192.168.1.10", mask: "255.255.255.0"))
+        assert(HomeNetworkSettings.sameSubnet("192.168.1.20", address: "192.168.1.10", mask: "255.255.255.0"))
+        assert(!HomeNetworkSettings.sameSubnet("10.0.0.2", address: "192.168.1.10", mask: "255.255.255.0"))
         assert(!HomeNetworkSettings.sameSubnet("192.168.1.10", address: "192.168.1.10", mask: "255.255.255.0"))
-        assert(!HomeNetworkSettings.sameSubnet("192.168.1.66", address: "192.168.1.10", mask: "0.0.0.0"))
+        assert(!HomeNetworkSettings.sameSubnet("192.168.1.20", address: "192.168.1.10", mask: "0.0.0.0"))
         let imported = try QRPayload.parse(valid.network).applying(to: withHome)
         assert(imported.home == home)
         let shared = try QRPayload.encode(withHome)
-        assert(!shared.contains("My%20Home") && !shared.contains("192.168.1.66"))
+        assert(!shared.contains("My%20Home") && !shared.contains("192.168.1.20"))
+        // Routing mode: legacy defaults to NAS gateway, round-trips, stays out of QR codes.
+        assert(legacy.routing == .nasGateway)
+        var ztOnly = withHome; ztOnly.routing = .zerotierOnly
+        assert(ConnectionSettings(dictionary: ztOnly.dictionary) == ztOnly)
+        assert(ConnectionSettings(dictionary: ["network": valid.network, "gateway": valid.gateway, "routing": "bogus"]).routing == .nasGateway)
+        let ztQR = try QRPayload.encode(ztOnly)
+        assert(!ztQR.contains("routing") && !ztQR.contains("zerotier"))
+        let ztDecoded = try QRPayload.parse(ztQR)
+        assert(ztDecoded.applying(to: ztOnly).routing == .zerotierOnly && ztDecoded.applying(to: valid).routing == .nasGateway)
+        var ztHome = ztOnly; ztHome.home.nas = ""; ztHome.home.port = "0"
+        try ztHome.validate() // the home proxy is unused in ZeroTier-only mode
+        ztHome.routing = .nasGateway; rejected(ztHome)
+        let ztRules = try OnDemandPolicy.rules(for: ztOnly.home, routing: .zerotierOnly)
+        assert(ztRules.count == 2 && ztRules[0] is NEOnDemandRuleDisconnect && ztRules[0].ssidMatch == ["My Home WiFi"])
+        assert(ztRules[1] is NEOnDemandRuleConnect && ztRules[1].interfaceTypeMatch == .any)
+        print("Routing mode: migration, persistence, QR exclusion, home validation and On Demand rules: PASS")
         print("Home settings migration, no manual router setup, exact SSID rule order, local subnet checks and QR isolation: PASS")
 
         for text in [valid.network, "zerotier://\(valid.network)", "zerotier://network/\(valid.network)",
