@@ -1,8 +1,10 @@
 # Validation
 
+Android validation log, newest first. Each entry separates automated checks from on-device acceptance. iPad results are in [ios/VALIDATION.md](../ios/VALIDATION.md).
+
 ## 2026-12-04: scan to download Planet (Android and iOS)
 
-`PlanetLink` (Android/iOS, identical encoding, also `tools/planet_qr.py`) parses `harborlink://planet?url=…&sha256=…` or a bare HTTPS URL without opening it. After a confirmation that shows the host, URL and pin, the app downloads over HTTPS only (15 s timeouts, 16 KiB cap, no cookies or cache, redirects to HTTP refused), validates the Planet format and optional SHA-256, and fills the draft; Save applies it on the next connection.
+`PlanetLink` (Android/iOS, identical encoding, also `tools/planet_qr.py`) parses `harborlink://planet?url=…&sha256=…` or a bare HTTPS URL without opening it. After a confirmation that shows the host, URL and pin, the app downloads the file (HTTPS, or HTTP only when pinned; 15 s timeouts, 16 KiB cap, no cookies or cache, unpinned links may not redirect to HTTP), validates the Planet format and optional SHA-256, and fills the draft; Save applies it on the next connection.
 
 - `tools/test_core.py` (`PlanetLinkTest`) and `tools/test_ios.sh` pass; both assert the same encoded string.
 - Android downloader exercised against a local HTTPS server: success, pinned success, HTTPS→HTTPS redirect succeed; wrong pin, >16 KiB, malformed file, 404, HTTPS→HTTP redirect and untrusted certificate rejected.
@@ -15,6 +17,8 @@ Settings add a "ZeroTier only" switch (prefs key `routing`: `gateway` default, `
 
 - `python3 tools/test_core.py` (new `RoutingModeTest`), `python3 tools/test_i18n.py`, `./gradlew :app:assembleDebug :app:lintDebug` (0 errors) pass.
 - Not yet verified on a device: NAS and managed-route LAN reachability, ordinary browsing bypassing the NAS, IPv6 not blocked, home Wi-Fi pause/resume, switching modes between connections.
+
+## 0.4.0 acceptance criteria
 
 The 0.4.0 UI and service changes require these acceptance checks:
 
